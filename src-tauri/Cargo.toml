@@ -1,0 +1,41 @@
+[package]
+name = "coda"
+version = "0.2.1"
+description = "Coda Music"
+authors = []
+license = "MIT"
+repository = ""
+edition = "2024"
+rust-version = "1.94"
+
+[lib]
+name = "coda_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.0", features = [] }
+
+[dependencies]
+lofty = "0.25"
+percent-encoding = "2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+# Ohne "macos-private-api": private APIs führen zur Ablehnung im Mac App Store.
+tauri = { version = "2.13.0", features = [] }
+tauri-plugin-dialog = "2"
+# Öffnet die Spotify-Anmeldeseite im Systembrowser (nur aus Rust, nicht aus dem Frontend).
+tauri-plugin-opener = "2"
+walkdir = "2"
+
+# macOS-Teilen-Menü (NSSharingServicePicker) für `share::share_text`. Alle drei Pakete sind bereits
+# Abhängigkeiten von Tauri/wry (gleiche Versionen in Cargo.lock); es kommt kein neues Paket hinzu. NSApplication/NSImage/NSData
+# für `app_icon::set_app_icon` (Dock-Icon zur Laufzeit; derselbe Aufruf wie in Tauris Dev-Icon). NSURL/NSError für
+# sicherheitsgeprüfte Lesezeichen der freigegebenen Ordner (`local::bookmarks`, App Sandbox).
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSView", "NSSharingService", "NSApplication", "NSImage"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSGeometry", "NSString", "NSObject", "NSData", "NSURL", "NSError"] }
+
+[dev-dependencies]
+tempfile = "3"

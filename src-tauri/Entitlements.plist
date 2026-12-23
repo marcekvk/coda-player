@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Rechte der macOS-App im App Sandbox (Pflicht für den Mac App Store).
+
+  - network.client: Spotify-API, Wikipedia/Wikidata, MusicBrainz, Cover Art Archive.
+  - network.server: lokaler Loopback-Empfänger für den Spotify-Login (127.0.0.1:5174, src/oauth.rs).
+  - files.user-selected.read-write: Ordner und Dateien, die der Nutzer im Dialog wählt oder ins Fenster
+    zieht. Schreibrecht, weil "Kopieren/Verschieben" in den Musikordner ablegt.
+  - files.bookmarks.app-scope: sicherheitsgeprüfte Lesezeichen, damit freigegebene Ordner nach einem
+    Neustart weiter lesbar sind (src/local/bookmarks.rs).
+
+  Für den Upload in den Store kommen beim Signieren noch com.apple.application-identifier und
+  com.apple.developer.team-identifier aus dem Provisioning-Profil hinzu.
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.app-sandbox</key>
+  <true/>
+  <key>com.apple.security.network.client</key>
+  <true/>
+  <key>com.apple.security.network.server</key>
+  <true/>
+  <key>com.apple.security.files.user-selected.read-write</key>
+  <true/>
+  <key>com.apple.security.files.bookmarks.app-scope</key>
+  <true/>
+</dict>
+</plist>

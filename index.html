@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#16202A" />
+    <!--
+      Erscheinungsbild vor dem ersten Rendern setzen (kein Aufblitzen der falschen Farben): liest
+      theme aus dem Profil ('coda-profile') mit derselben Validierung wie src/profile/profile.ts und
+      setzt data-theme sowie die Farbe der Browserleiste. Fehlt die Wahl, gilt "dark". Der Test
+      src/theme/theme.init.test.ts führt dieses Skript aus und vergleicht es mit parseProfile.
+    -->
+    <script>
+      (function () {
+        var choice = 'dark';
+        try {
+          var raw = localStorage.getItem('coda-profile');
+          var p = raw ? JSON.parse(raw) : null;
+          if (p && typeof p === 'object' && !Array.isArray(p) && (p.theme === 'light' || p.theme === 'dark' || p.theme === 'system')) {
+            choice = p.theme;
+          }
+        } catch (e) {}
+        try {
+          document.documentElement.setAttribute('data-theme', choice);
+          var light = choice === 'light' || (choice === 'system' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', light ? '#F4F6F9' : '#16202A');
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <title>Coda Music</title>
+  </head>
+  <body class="bg-coda-base font-sans text-coda-text antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

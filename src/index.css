@@ -1,0 +1,254 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Erscheinungsbild: Farben als RGB-Tripel (für Tailwinds Deckkraft-Varianten, siehe tailwind.config.ts).
+ * Standard und [data-theme='dark'] = die ursprüngliche dunkle Palette. [data-theme='light'] = hell.
+ * Ohne Wahl ("system", data-theme="system" oder fehlendes Attribut) entscheidet prefers-color-scheme.
+ * Die Hex-Entsprechung steht in src/theme/palette.ts; theme.css.test.ts hält beides synchron.
+ */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --coda-base: 22 32 42;
+  --coda-surface: 30 43 56;
+  --coda-border: 43 59 76;
+  --coda-accent: 198 148 83;
+  --coda-accentHover: 212 167 106;
+  --coda-accentText: 198 148 83;
+  --coda-text: 243 244 246;
+  --coda-textMuted: 156 163 175;
+  --coda-sunken: 17 26 35;
+  --coda-raised: 38 54 70;
+  --coda-borderSoft: 36 51 68;
+  --coda-onAccent: 22 32 42;
+  --coda-danger: 252 165 165;
+  --coda-scrim: 0 0 0;
+  --coda-shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 20px -8px rgb(0 0 0 / 0.45);
+  --coda-shadow-cover: 0 20px 44px -14px rgb(0 0 0 / 0.65), 0 4px 12px rgb(0 0 0 / 0.3);
+  --coda-shadow-pop: 0 28px 72px -18px rgb(0 0 0 / 0.75);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --coda-base: 244 246 249;
+  --coda-surface: 255 255 255;
+  --coda-border: 226 231 238;
+  --coda-accent: 221 255 31;
+  --coda-accentHover: 201 230 0;
+  --coda-accentText: 92 107 0;
+  --coda-text: 19 26 36;
+  --coda-textMuted: 91 102 117;
+  --coda-sunken: 236 239 244;
+  --coda-raised: 228 232 239;
+  --coda-borderSoft: 234 238 243;
+  --coda-onAccent: 19 26 36;
+  --coda-danger: 180 35 24;
+  --coda-scrim: 19 26 36;
+  --coda-shadow-card: 0 0 0 1px rgb(226 231 238 / 0.8), 0 1px 2px rgb(19 26 36 / 0.04), 0 4px 12px -4px rgb(19 26 36 / 0.08);
+  --coda-shadow-cover: 0 10px 24px -12px rgb(19 26 36 / 0.22), 0 2px 6px rgb(19 26 36 / 0.08);
+  --coda-shadow-pop: 0 16px 40px -16px rgb(19 26 36 / 0.22), 0 0 0 1px rgb(226 231 238 / 0.9);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']):not([data-theme='light']) {
+    color-scheme: light;
+    --coda-base: 244 246 249;
+    --coda-surface: 255 255 255;
+    --coda-border: 226 231 238;
+    --coda-accent: 221 255 31;
+    --coda-accentHover: 201 230 0;
+    --coda-accentText: 92 107 0;
+    --coda-text: 19 26 36;
+    --coda-textMuted: 91 102 117;
+    --coda-sunken: 236 239 244;
+    --coda-raised: 228 232 239;
+    --coda-borderSoft: 234 238 243;
+    --coda-onAccent: 19 26 36;
+    --coda-danger: 180 35 24;
+    --coda-scrim: 19 26 36;
+    --coda-shadow-card: 0 0 0 1px rgb(226 231 238 / 0.8), 0 1px 2px rgb(19 26 36 / 0.04), 0 4px 12px -4px rgb(19 26 36 / 0.08);
+    --coda-shadow-cover: 0 10px 24px -12px rgb(19 26 36 / 0.22), 0 2px 6px rgb(19 26 36 / 0.08);
+    --coda-shadow-pop: 0 16px 40px -16px rgb(19 26 36 / 0.22), 0 0 0 1px rgb(226 231 238 / 0.9);
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    @apply h-full;
+  }
+
+  body {
+    @apply bg-coda-base font-sans text-coda-text antialiased;
+    /*
+     * Letzte Absicherung, kein Ersatz für die Ursachenbehebung (siehe Layout der Kopfzeile, Titelliste,
+     * Player-Leiste, Tooltips): die Seite scrollt nie seitwärts. Nur auf body (html bleibt visible), damit
+     * das Attribut zum Viewport durchgereicht wird und position: sticky weiter funktioniert.
+     */
+    overflow-x: hidden;
+  }
+}
+
+/*
+ * Waagerechte Reihen (Alben-Karussell) bleiben per Touch, Trackpad, Shift+Rad und Tastatur scrollbar,
+ * zeigen aber keine Scrollleiste.
+ */
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
+ * Umdrehen der Album-Detailansicht: eine 3D-Karte mit zwei Seiten im selben Gitterfeld. Die
+ * Vorderseite liegt vorn, die Rückseite ist um 180° gedreht; backface-visibility blendet die
+ * abgewandte Seite aus. Die abgewandte Seite wird zusätzlich per visibility aus Tab-Reihenfolge und
+ * Zugänglichkeitsbaum genommen (erst am Ende der Drehung, damit sie nicht mitten im Flip verschwindet).
+ * Bei reduzierter Bewegung (data-motion="reduced") gibt es keine Drehung: die aktive Seite
+ * erscheint sofort, die andere ist verborgen.
+ */
+@layer components {
+  .flip-scene {
+    perspective: 1800px;
+  }
+
+  .flip-card {
+    display: grid;
+    transform-style: preserve-3d;
+    transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .flip-card[data-flipped='true'] {
+    transform: rotateY(180deg);
+  }
+
+  .flip-face {
+    grid-area: 1 / 1;
+    align-self: start;
+    min-width: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transition: visibility 500ms linear;
+  }
+
+  .flip-face[aria-hidden='true'] {
+    visibility: hidden;
+  }
+
+  .flip-face-back {
+    transform: rotateY(180deg);
+  }
+
+  .flip-card[data-motion='reduced'] {
+    transform: none;
+    transform-style: flat;
+    transition: none;
+  }
+
+  .flip-card[data-motion='reduced'] .flip-face {
+    transition: none;
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+  }
+
+  .flip-card[data-motion='reduced'] .flip-face-back {
+    transform: none;
+  }
+}
+
+/*
+ * macOS-App: Das Fenster ist bewusst deckend (kein `transparent`, keine Fenstereffekte). Ein durchsichtiges
+ * Fenster braucht Tauris `macOSPrivateApi`, und Apps mit privaten APIs lehnt der Mac App Store ab.
+ */
+
+/*
+ * Regler (Lautstärke): eigenes Aussehen statt des nativen Elements. Das native `accent-color` auf einem
+ * Range-Input wird von WebKit (WKWebView/Tauri) nicht zuverlässig aus Variablen neu gezeichnet und färbt
+ * Spur und Griff nicht durch; darum zeichnen wir Spur (Füllung bis --fill) und Griff selbst. Alle Farben
+ * sind CSS-Variablen (--coda-*), --fill setzt die Komponente als Prozentwert (kein Farbwert in JS).
+ * Dadurch wechselt der Regler beim Umschalten des Erscheinungsbilds sofort mit, ohne Neuladen.
+ */
+@layer components {
+  .coda-range {
+    --fill: 0%;
+    height: 1rem;
+    cursor: pointer;
+    background: transparent;
+    border-radius: 9999px;
+    -webkit-appearance: none;
+    appearance: none;
+    accent-color: rgb(var(--coda-accentText));
+  }
+
+  .coda-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: linear-gradient(
+      to right,
+      rgb(var(--coda-accentText)) var(--fill),
+      rgb(var(--coda-border)) var(--fill)
+    );
+  }
+
+  .coda-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    border-radius: 9999px;
+    border: 2px solid rgb(var(--coda-accentText));
+    background: rgb(var(--coda-accent));
+  }
+
+  .coda-range::-moz-range-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: rgb(var(--coda-border));
+  }
+
+  .coda-range::-moz-range-progress {
+    height: 4px;
+    border-radius: 9999px;
+    background: rgb(var(--coda-accentText));
+  }
+
+  .coda-range::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 12px;
+    height: 12px;
+    border-radius: 9999px;
+    border: 2px solid rgb(var(--coda-accentText));
+    background: rgb(var(--coda-accent));
+  }
+}
+
+/* Systemeinstellung „Bewegung reduzieren“: Übergänge und Animationen entfallen praktisch ganz. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * Scroll-Anker aus: Ändert die Kopfzeile beim Umschalten ihre Höhe, würde der Browser die Scroll-Position
+ * nachstellen und die Kopfzeile sofort wieder umschalten (Flackern der Suche beim Hochscrollen).
+ */
+html {
+  overflow-anchor: none;
+}

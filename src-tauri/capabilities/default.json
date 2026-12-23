@@ -1,0 +1,26 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Minimale Rechte für das Hauptfenster: die Fensteroperationen des Mini-Modus, das Fenster-Theme und das Öffnen von http(s)-Links im Standardbrowser (Wikipedia-Link auf der Künstlerseite). Bewusst ohne fs-, dialog- und asset-Berechtigungen: Ordner-Quellen laufen über eigene Rust-Befehle (local_*) und das Protokoll coda-media, die nur Ordner nutzen, die der Nutzer im nativen Ordnerdialog gewählt hat.",
+  "windows": ["main"],
+  "permissions": [
+    "core:window:allow-set-size",
+    "core:window:allow-set-min-size",
+    "core:window:allow-set-position",
+    "core:window:allow-set-always-on-top",
+    "core:window:allow-set-theme",
+    "core:window:allow-inner-size",
+    "core:window:allow-outer-position",
+    "core:window:allow-scale-factor",
+    "core:window:allow-is-maximized",
+    "core:window:allow-maximize",
+    "core:window:allow-unmaximize",
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-center",
+    "core:window:allow-available-monitors",
+    "core:window:allow-start-dragging",
+    "opener:allow-open-url",
+    "opener:allow-default-urls"
+  ]
+}

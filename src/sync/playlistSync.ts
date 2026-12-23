@@ -1,0 +1,116 @@
+import { t } from '../i18n';
+import { ProviderAuthError } from '../providers/types';
+import type { ExternalPlaylist, MusicProvider } from '../providers/types';
+import { useCodaStore } from '../store/useCodaStore';
+import type { AddTrackInput, AddTrackResult, MirrorPlaylistInput, MirrorPlaylistResult } from '../store/useCodaStore';
+
+export interface PlaylistSyncFailure {
+  externalId: string;
+  name: string;
+  message: string;
+}
+
+export interface PlaylistSyncSummary {
+  /** Anzahl der Playlists, die die Quelle gemeldet hat. */
+  total: number;
+  created: number;
+  updated: number;
+  failed: number;
+  failures: PlaylistSyncFailure[];
+  /** Einträge ohne Coda-Titel (lokale Dateien, Episoden, nicht mehr verfügbare Titel). */
+  skippedTracks: number;
+}
+
+export interface PlaylistSyncProgress {
+  done: number;
+  total: number;
+  /** Name der Playlist, die gerade geladen wird. */
+  current: string | null;
+}
+
+/** Schreibzugriff auf die Coda-Bibliothek; Standard ist der echte Store. */
+export interface PlaylistSyncTarget {
+  addTrackToCoda: (input: AddTrackInput) => AddTrackResult;
+  upsertMirroredPlaylist: (input: MirrorPlaylistInput) => MirrorPlaylistResult;
+}
+
+export interface PlaylistSyncOptions {
+  target?: PlaylistSyncTarget;
+  onProgress?: (progress: PlaylistSyncProgress) => void;
+  now?: () => Date;
+}
+
+const storeTarget = (): PlaylistSyncTarget => {
+  const { addTrackToCoda, upsertMirroredPlaylist } = useCodaStore.getState();
+  return { addTrackToCoda, upsertMirroredPlaylist };
+};
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : t('sync.unknownError');
+}
+
+/**
+ * Spiegelt alle Playlists einer Quelle nach Coda (Einweg: Quelle -> Coda). Fehler einzelner
+ * Playlists werden gesammelt und lassen deren bisherige Spiegelung unverändert; nur eine
+ * ungültige Sitzung (`ProviderAuthError`) oder ein fehlgeschlagenes Laden der Playlist-Liste
+ * bricht den ganzen Lauf ab.
+ */
+export async function syncPlaylists(
+  provider: MusicProvider,
+  { target = storeTarget(), onProgress, now = () => new Date() }: PlaylistSyncOptions = {},
+): Promise<PlaylistSyncSummary> {
+  const playlists: ExternalPlaylist[] = await provider.listPlaylists();
+  const summary: PlaylistSyncSummary = {
+    total: playlists.length,
+    created: 0,
+    updated: 0,
+    failed: 0,
+    failures: [],
+    skippedTracks: 0,
+  };
+  const syncedAt = now().toISOString();
+
+  for (const [index, playlist] of playlists.entries()) {
+    onProgress?.({ done: index, total: playlists.length, current: playlist.name });
+    try {
+      const { tracks, skipped } = await provider.getPlaylistTracks(playlist.externalId);
+      const trackIds = tracks.map((input) => target.addTrackToCoda(input).trackId);
+      const result = target.upsertMirroredPlaylist({
+        source: provider.source,
+        externalId: playlist.externalId,
+        name: playlist.name,
+        description: playlist.description,
+        coverUrl: playlist.coverUrl,
+        trackIds,
+        syncedAt,
+      });
+      summary.skippedTracks += skipped;
+      summary[result.status] += 1;
+    } catch (error) {
+      if (error instanceof ProviderAuthError) {
+        throw error;
+      }
+      summary.failed += 1;
+      summary.failures.push({
+        externalId: playlist.externalId,
+        name: playlist.name,
+        message: errorMessage(error),
+      });
+    }
+  }
+  onProgress?.({ done: playlists.length, total: playlists.length, current: null });
+  return summary;
+}
+
+/** Ergebnis-Meldung, z. B. „3 Playlists synchronisiert: 2 neu, 1 aktualisiert, 0 fehlgeschlagen“. */
+export function formatSyncSummary(summary: PlaylistSyncSummary): string {
+  const skipped =
+    summary.skippedTracks > 0 ? t('sync.summary.skipped', { count: summary.skippedTracks }) : '';
+  return t('sync.summary', {
+    count: summary.created + summary.updated,
+    created: summary.created,
+    updated: summary.updated,
+    failed: summary.failed,
+    skipped,
+  });
+}
