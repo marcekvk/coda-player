@@ -36,22 +36,12 @@ Supported files: MP3, M4A, AAC, FLAC, WAV, AIFF, OGG and Opus.
 
 ## Spotify
 
-Playback needs Spotify Premium. There are two ways to sign in, both under **Settings → Music sources → Spotify**:
-
-| Option | For whom |
-|---|---|
-| **Sign in with Coda** | Accounts approved for Coda's Spotify app. Spotify limits this while an app is in development mode. |
-| **Use my own Spotify app** | Everyone else. Takes a few minutes, see below. |
-
-<details>
-<summary><strong>Set up your own Spotify app</strong></summary>
+Coda connects through **your own Spotify app**, so you use your own account and your own quota. No shared Spotify access is included. You need Spotify Premium, and the setup takes a few minutes:
 
 1. Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and create an app.
 2. Add this redirect URI exactly as written: `http://127.0.0.1:5174/callback`
 3. Enable **Web API** and **Web Playback SDK**.
-4. Copy the client ID into Coda and connect. You don't need the client secret.
-
-</details>
+4. Copy the client ID, paste it in Coda under **Settings → Music sources → Spotify** and connect. You don't need the client secret.
 
 Apple Music is not supported yet.
 
@@ -75,7 +65,6 @@ You need Node.js, Rust 1.94 or newer and the Xcode command line tools.
 
 ```sh
 npm install
-cp .env.example .env      # optional: a Spotify client ID for "Sign in with Coda"
 npm run tauri dev         # Mac app
 npm run dev               # web version at http://127.0.0.1:5173
 

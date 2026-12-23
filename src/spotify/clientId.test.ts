@@ -42,6 +42,11 @@ describe('Spotify-App-Auswahl', () => {
     expect(loadSpotifyApp()).toEqual({ mode: SPOTIFY_CLIENT_ID ? 'coda' : 'own', ownClientId: '' });
   });
 
+  it('wechselt von der früher eingebundenen App auf die eigene, wenn keine eingebunden ist', () => {
+    localStorage.setItem(SPOTIFY_APP_STORAGE_KEY, JSON.stringify({ mode: 'coda', ownClientId: OWN_ID }));
+    expect(loadSpotifyApp()).toEqual({ mode: SPOTIFY_CLIENT_ID ? 'coda' : 'own', ownClientId: OWN_ID });
+  });
+
   it('speichert und lädt die Auswahl, die Client-ID ohne Leerraum', () => {
     saveSpotifyApp({ mode: 'own', ownClientId: `  ${OWN_ID}  ` });
     expect(loadSpotifyApp()).toEqual({ mode: 'own', ownClientId: OWN_ID });

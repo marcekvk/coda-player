@@ -84,10 +84,11 @@ function SyncNotes({ failures }: { failures: PlaylistSyncFailure[] }) {
 
 /** Status und Aktionen der Spotify-Quelle in der Quellen-Karte. */
 export function spotifyStatusText(connected: boolean, clientId: string = getActiveClientId()): string {
-  if (!clientId) {
-    return translateNow('spotify.status.noClientId');
+  // Eine bestehende Verbindung läuft mit der Client-ID weiter, mit der sie angelegt wurde.
+  if (connected) {
+    return translateNow('spotify.status.connected');
   }
-  return connected ? translateNow('spotify.status.connected') : translateNow('sources.notConnected');
+  return translateNow(clientId ? 'sources.notConnected' : 'spotify.status.noClientId');
 }
 
 interface AppModeOptionProps {
@@ -147,28 +148,39 @@ export function SpotifyPanel() {
 
   return (
     <div className="mt-3 space-y-3">
-      {/* Die Betriebsart ist immer sichtbar; geändert wird sie nur ohne laufende Verbindung. */}
+      {/* Die Spotify-App ist immer sichtbar; geändert wird sie nur ohne laufende Verbindung. */}
       <fieldset className="space-y-2" disabled={connected}>
-          <legend className="mb-1 text-xs font-medium text-coda-text">{t('spotify.mode.legend')}</legend>
-          {connected ? <p className="text-xs text-coda-textMuted">{t('spotify.mode.lockedHint')}</p> : null}
-          <AppModeOption
-            value="coda"
-            checked={appSettings.mode === 'coda'}
-            disabled={!builtIn}
-            title={t('spotify.mode.coda.title')}
-            description={builtIn ? t('spotify.mode.coda.desc') : t('spotify.mode.codaUnavailable')}
-            onSelect={setAppMode}
-          />
-          <AppModeOption
-            value="own"
-            checked={appSettings.mode === 'own'}
-            disabled={false}
-            title={t('spotify.mode.own.title')}
-            description={t('spotify.mode.own.desc')}
-            onSelect={setAppMode}
-          />
+          <legend className="mb-1 text-xs font-medium text-coda-text">{t(builtIn ? 'spotify.mode.legend' : 'spotify.mode.own.title')}</legend>
+          {connected ? (
+            <p className="text-xs text-coda-textMuted">
+              {t(builtIn ? 'spotify.mode.lockedHint' : 'spotify.own.lockedHint')}
+            </p>
+          ) : null}
+          {/* Ohne eingebundene Client-ID (alle veröffentlichten Versionen) gibt es nichts auszuwählen. */}
+          {builtIn ? (
+            <>
+              <AppModeOption
+                value="coda"
+                checked={appSettings.mode === 'coda'}
+                disabled={false}
+                title={t('spotify.mode.coda.title')}
+                description={t('spotify.mode.coda.desc')}
+                onSelect={setAppMode}
+              />
+              <AppModeOption
+                value="own"
+                checked={appSettings.mode === 'own'}
+                disabled={false}
+                title={t('spotify.mode.own.title')}
+                description={t('spotify.mode.own.desc')}
+                onSelect={setAppMode}
+              />
+            </>
+          ) : (
+            <p className="text-xs text-coda-textMuted">{t('spotify.mode.own.desc')}</p>
+          )}
           {appSettings.mode === 'own' ? (
-            <div className="ml-6 space-y-1">
+            <div className={`space-y-1 ${builtIn ? 'ml-6' : ''}`}>
               <label htmlFor="spotify-own-client-id" className="block text-xs text-coda-textMuted">
                 {t('spotify.own.label')}
               </label>

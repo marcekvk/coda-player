@@ -550,9 +550,9 @@ export const de = {
   'spotify.mode.legend': 'Spotify-App für die Anmeldung',
   'spotify.mode.coda.title': 'Mit Coda anmelden',
   'spotify.mode.coda.desc': 'Schnellster Weg. Spotify lässt die Coda-App nur für freigeschaltete Testkonten zu. Alle anderen nutzen die eigene App.',
-  'spotify.mode.codaUnavailable': 'In dieser Version ist keine Coda-App eingebunden.',
   'spotify.mode.own.title': 'Mit eigener Spotify-App',
   'spotify.mode.own.desc': 'Lege im Spotify Developer Dashboard eine eigene App an und trage hier ihre Client-ID ein. Die Anfragen laufen dann über dein Kontingent.',
+  'spotify.own.lockedHint': 'Zum Ändern der Client-ID zuerst „Trennen“ wählen.',
   'spotify.own.label': 'Client-ID deiner Spotify-App',
   'spotify.own.placeholder': '32 Zeichen',
   'spotify.own.invalid': 'Eine Client-ID hat 32 Zeichen aus Buchstaben und Ziffern.',
@@ -572,7 +572,7 @@ export const de = {
   'spotify.msg.syncFailed': 'Die Synchronisierung ist fehlgeschlagen.',
 
   // Spotify-Anmeldung
-  'auth.clientIdMissing': 'Keine Spotify-Client-ID gewählt. Trage deine eigene ein oder nutze die Coda-App.',
+  'auth.clientIdMissing': 'Keine Spotify-Client-ID eingetragen. Trage die Client-ID deiner eigenen Spotify-App ein.',
   'auth.tokenRequest': 'Token-Anfrage fehlgeschlagen (HTTP {status}).',
   'auth.cancelled': 'Die Spotify-Anmeldung wurde abgebrochen.',
   'auth.rejected': 'Spotify hat die Anmeldung abgelehnt ({error}).',

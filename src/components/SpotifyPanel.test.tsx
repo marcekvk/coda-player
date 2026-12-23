@@ -4,9 +4,10 @@ import type { ExternalPlaylist, ExternalPlaylistTracks, MusicProvider } from '..
 import { ProviderAuthError } from '../providers/types';
 import { useCodaStore } from '../store/useCodaStore';
 import { resetStore } from '../test/fixtures';
+import { getActiveClientId } from '../spotify/clientId';
 import { useSpotifyStore } from '../spotify/useSpotifyStore';
 import { PlaylistOriginBadge, originLabel } from './PlaylistOriginBadge';
-import { SpotifyPanel } from './SpotifyPanel';
+import { SpotifyPanel, spotifyStatusText } from './SpotifyPanel';
 
 const providerRef = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock('../providers/spotifyProvider', () => ({
@@ -219,6 +220,26 @@ describe('SpotifyPanel: Hinweise zum Playlist-Sync', () => {
     render(<SpotifyPanel />);
     fireEvent.click(screen.getByRole('button', { name: 'Hinweise (50)' }));
     expect(screen.queryByText(/weitere/)).toBeNull();
+  });
+});
+
+describe('SpotifyPanel: eigene Spotify-App', () => {
+  it('bietet ohne eingebundene Client-ID nur die eigene App an', () => {
+    act(() => useSpotifyStore.setState({ connected: false, appSettings: { mode: 'own', ownClientId: '' } }));
+    render(<SpotifyPanel />);
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByText('Mit Coda anmelden')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Spotify verbinden' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Client-ID deiner Spotify-App'), {
+      target: { value: '0123456789abcdef0123456789abcdef' },
+    });
+    // Der Knopf selbst bleibt im Test gesperrt: jsdom läuft auf „localhost“, das Spotify nicht zulässt.
+    expect(getActiveClientId(useSpotifyStore.getState().appSettings)).toBe('0123456789abcdef0123456789abcdef');
+  });
+
+  it('meldet eine bestehende Verbindung auch ohne eingetragene Client-ID als verbunden', () => {
+    expect(spotifyStatusText(true, '')).toBe('Verbunden');
+    expect(spotifyStatusText(false, '')).toBe('Client-ID fehlt');
   });
 });
 

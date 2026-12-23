@@ -548,9 +548,9 @@ export const en: Record<MessageKey, string> = {
   'spotify.mode.legend': 'Spotify app for sign-in',
   'spotify.mode.coda.title': 'Sign in with Coda',
   'spotify.mode.coda.desc': 'Quickest way. Spotify only allows the Coda app for approved test accounts. Everyone else uses their own app.',
-  'spotify.mode.codaUnavailable': 'This version does not include a Coda app.',
   'spotify.mode.own.title': 'Use my own Spotify app',
   'spotify.mode.own.desc': 'Create an app in the Spotify Developer Dashboard and enter its client ID here. Requests then use your own quota.',
+  'spotify.own.lockedHint': 'To change the client ID, disconnect first.',
   'spotify.own.label': 'Client ID of your Spotify app',
   'spotify.own.placeholder': '32 characters',
   'spotify.own.invalid': 'A client ID has 32 letters and digits.',
@@ -570,7 +570,7 @@ export const en: Record<MessageKey, string> = {
   'spotify.msg.syncFailed': 'Sync failed.',
 
   // Spotify sign-in
-  'auth.clientIdMissing': 'No Spotify client ID selected. Enter your own or use the Coda app.',
+  'auth.clientIdMissing': 'No Spotify client ID entered. Enter the client ID of your own Spotify app.',
   'auth.tokenRequest': 'Token request failed (HTTP {status}).',
   'auth.cancelled': 'Spotify sign-in was cancelled.',
   'auth.rejected': 'Spotify rejected the sign-in ({error}).',

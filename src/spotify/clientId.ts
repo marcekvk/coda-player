@@ -2,8 +2,8 @@ import { SPOTIFY_CLIENT_ID } from './config';
 
 /**
  * Welche Spotify-App Coda für die Anmeldung nutzt.
- * - `coda`: die mit der App gelieferte Client-ID (nur für freigeschaltete Testkonten, bis Spotify
- *   eine erweiterte Freigabe erteilt).
+ * - `coda`: eine beim Bauen fest eingebundene Client-ID (`VITE_SPOTIFY_CLIENT_ID`). Nur für private Builds;
+ *   veröffentlichte Versionen enthalten keine, dort gibt es nur `own`.
  * - `own`: eine Client-ID, die der Nutzer selbst im Spotify-Dashboard angelegt und eingetragen hat.
  */
 export type SpotifyAppMode = 'coda' | 'own';
@@ -38,7 +38,8 @@ export function loadSpotifyApp(): SpotifyAppSettings {
       return defaultSettings();
     }
     const parsed = JSON.parse(raw) as Partial<SpotifyAppSettings>;
-    const mode: SpotifyAppMode = parsed.mode === 'coda' || parsed.mode === 'own' ? parsed.mode : defaultSettings().mode;
+    // Ohne eingebundene Client-ID führt eine früher gespeicherte Auswahl `coda` ins Leere.
+    const mode: SpotifyAppMode = parsed.mode === 'own' ? 'own' : defaultSettings().mode;
     return {
       mode,
       ownClientId: typeof parsed.ownClientId === 'string' ? parsed.ownClientId.trim() : '',
