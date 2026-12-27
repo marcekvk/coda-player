@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import { ListMusic, Play, Search, X } from 'lucide-react';
+import { ListMusic, Search, X } from 'lucide-react';
 import { SEARCH_DEBOUNCE_MS, useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useT } from '../i18n/react';
 import { useCodaStore } from '../store/useCodaStore';
@@ -12,6 +12,8 @@ import { useArtistImageLookup } from '../enrich/useArtistImages';
 import { ArtistAvatar } from './ArtistAvatar';
 import { CoverImage } from './CoverImage';
 import { LikeButton } from './LikeButton';
+import { playsInCoda } from '../tidal/playable';
+import { PlayGlyph } from './TidalPlayback';
 import { TrackMenu } from './TrackMenu';
 import type { CodaPlaylist } from '../types/music';
 
@@ -187,7 +189,7 @@ export function GlobalSearch({ scope, resetKey, onOpenAlbum, onOpenArtist, onOpe
         thumb = <CoverImage src={option.track.coverUrl} alt="" className="h-9 w-9" seed={option.track.id} />;
         title = option.track.title;
         subtitle = option.track.artist;
-        action = t('search.action.play');
+        action = t(playsInCoda(option.track) ? 'search.action.play' : 'tidal.openInApp');
         break;
       case 'album':
         thumb = <CoverImage src={option.album.coverUrl} alt="" className="h-9 w-9" seed={option.album.key} />;
@@ -235,7 +237,7 @@ export function GlobalSearch({ scope, resetKey, onOpenAlbum, onOpenArtist, onOpe
           {subtitle ? <span className="block truncate text-xs text-coda-textMuted">{subtitle}</span> : null}
         </span>
         <span className="flex shrink-0 items-center gap-1 text-xs text-coda-textMuted">
-          {option.kind === 'track' ? <Play className="h-3 w-3" aria-hidden="true" /> : null}
+          {option.kind === 'track' ? <PlayGlyph track={option.track} className="h-3 w-3" /> : null}
           {action}
         </span>
         {option.kind === 'track' ? <LikeButton track={option.track} /> : null}

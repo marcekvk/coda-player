@@ -461,16 +461,20 @@ describe('upsertMirroredPlaylist', () => {
   it('aktualisiert bei gleicher Herkunft dieselbe Playlist und entfernt die Beschreibung, wenn die Quelle keine mehr hat', () => {
     const first = state().upsertMirroredPlaylist({ ...base, description: 'alt', trackIds: ['a', 'b'] });
     const second = state().upsertMirroredPlaylist({ ...base, name: 'Neu', trackIds: ['c', 'a'] });
-    expect(second).toEqual({ status: 'updated', playlistId: first.playlistId });
+    expect(second).toEqual({ status: 'updated', playlistId: first.playlistId, newlyGone: 1 });
     expect(state().playlists).toHaveLength(1);
-    expect(state().playlists[0]).toMatchObject({ name: 'Neu', trackIds: ['c', 'a'] });
+    expect(state().playlists[0]).toMatchObject({ name: 'Neu', trackIds: ['c', 'a', 'b'], goneTrackIds: ['b'] });
     expect(state().playlists[0].description).toBeUndefined();
   });
 
-  it('entfernt Titel aus der Playlist, ohne sie aus der Bibliothek zu löschen', () => {
+  it('behält fehlende Titel gekennzeichnet; entfernt der Nutzer sie selbst, bleiben sie weg', () => {
     state().upsertMirroredPlaylist({ ...base, trackIds: ['a', 'b'] });
     state().upsertMirroredPlaylist({ ...base, trackIds: ['a'] });
+    expect(state().playlists[0]).toMatchObject({ trackIds: ['a', 'b'], goneTrackIds: ['b'] });
+    state().removeTrackFromPlaylist(state().playlists[0].id, 'b');
+    state().upsertMirroredPlaylist({ ...base, trackIds: ['a'] });
     expect(state().playlists[0].trackIds).toEqual(['a']);
+    expect(state().playlists[0]).not.toHaveProperty('goneTrackIds');
     expect(state().tracks.map((t) => t.id)).toEqual(['a', 'b', 'c', 'loc']);
   });
 
@@ -478,7 +482,16 @@ describe('upsertMirroredPlaylist', () => {
     const { playlistId } = state().upsertMirroredPlaylist({ ...base, trackIds: ['a', 'b'] });
     state().addTrackToPlaylist(playlistId, 'loc');
     state().upsertMirroredPlaylist({ ...base, trackIds: ['c'] });
-    expect(state().playlists[0].trackIds).toEqual(['c', 'loc']);
+    expect(state().playlists[0].trackIds).toEqual(['a', 'b', 'c', 'loc']);
+  });
+
+  it('Zusammenführen überträgt die Kennzeichnung auf den Zieltitel', () => {
+    state().upsertMirroredPlaylist({ ...base, trackIds: ['a', 'b'] });
+    state().upsertMirroredPlaylist({ ...base, trackIds: ['a'] });
+    state().mergeTrackInto('b', 'loc');
+    expect(state().playlists[0]).toMatchObject({ trackIds: ['a', 'loc'], goneTrackIds: ['loc'] });
+    state().mergeTrackInto('loc', 'a');
+    expect(state().playlists[0]).toMatchObject({ trackIds: ['a'], goneTrackIds: [] });
   });
 
   it('wird mit Herkunft persistiert', async () => {

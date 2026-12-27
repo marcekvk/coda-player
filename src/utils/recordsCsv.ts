@@ -475,7 +475,8 @@ export const RECORD_FORMAT_LABEL_KEYS = {
 
 const EXPORT_DELIMITER: CsvDelimiter = ';';
 
-function toCsv(rows: readonly (readonly string[])[]): string {
+/** Zeilen als CSV im Exportformat (BOM, Semikolon, CRLF). */
+export function toCsv(rows: readonly (readonly string[])[]): string {
   return CSV_BOM + rows.map((row) => row.map((cell) => csvCell(cell, EXPORT_DELIMITER)).join(EXPORT_DELIMITER)).join('\r\n') + '\r\n';
 }
 

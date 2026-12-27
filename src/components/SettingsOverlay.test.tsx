@@ -78,13 +78,13 @@ describe('Einstellungen-Overlay: Navigation und Seiten', () => {
 });
 
 describe('Quelle hinzufügen: nur noch nicht eingerichtete Quellen', () => {
-  it('ohne Quellen: alle drei Quellen stehen zum Einrichten bereit, keine Platzhalter', () => {
+  it('ohne Quellen: alle vier Quellen stehen zum Einrichten bereit, keine Platzhalter', () => {
     renderOverlay('source-add');
     const list = within(screen.getByRole('heading', { name: 'Quelle hinzufügen' }).closest('section') as HTMLElement);
     expect(list.getByTestId('source-add-local')).toBeTruthy();
     expect(list.getByTestId('source-add-records')).toBeTruthy();
     expect(list.getByTestId('source-add-spotify')).toBeTruthy();
-    expect(screen.queryByText(/Tidal/)).toBeNull();
+    expect(list.getByTestId('source-add-tidal')).toBeTruthy();
     expect(screen.queryByText(/Apple Music/)).toBeNull();
   });
 

@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Disc, HardDrive, Plus, Radio } from 'lucide-react';
+import { Disc, HardDrive, Plus, Radio, Waves } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useT } from '../i18n/react';
 import { isTauri } from '../platform/isTauri';
 import { useProfileStore } from '../profile/useProfileStore';
 import { useSpotifyStore } from '../spotify/useSpotifyStore';
+import { useTidalStore } from '../tidal/useTidalStore';
 import { useCodaStore } from '../store/useCodaStore';
 import { deleteLocalAudio, deleteLocalFile } from '../adapters/localFileStore';
 import { deleteRecordCover } from '../adapters/recordCovers';
@@ -14,11 +15,12 @@ import { ForgetSourceDialog } from './ForgetSourceDialog';
 import { LocalPanel } from './LocalPanel';
 import { RecordsCsvTools } from './RecordsSettings';
 import { SpotifyPanel, spotifyStatusText } from './SpotifyPanel';
+import { TidalPanel, tidalStatusText } from './TidalPanel';
 
-export type ActiveSourceId = 'local' | 'records' | 'spotify';
+export type ActiveSourceId = 'local' | 'records' | 'spotify' | 'tidal';
 
 /** Reihenfolge der Quellen in Navigation und Hinzufügen-Liste (wie in den Einstellungen festgelegt). */
-export const SOURCE_ORDER: readonly ActiveSourceId[] = ['local', 'records', 'spotify'];
+export const SOURCE_ORDER: readonly ActiveSourceId[] = ['local', 'records', 'spotify', 'tidal'];
 
 const MANAGE_BUTTON =
   'rounded-lg border border-coda-border px-4 py-2 text-sm text-coda-text transition-colors hover:bg-coda-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coda-accentText disabled:cursor-not-allowed disabled:opacity-40';
@@ -28,7 +30,7 @@ const ADD_ROW = 'flex flex-col gap-3 rounded-xl border border-coda-border bg-cod
 
 /**
  * Welche Quellen gelten als eingerichtet: Lokal, wenn es in der App Ordner-Quellen gibt bzw. im Browser Titel mit
- * lokaler Quelle existieren; Plattensammlung, wenn eingeschaltet; Spotify, wenn verbunden.
+ * lokaler Quelle existieren; Plattensammlung, wenn eingeschaltet; Spotify und Tidal, wenn verbunden.
  */
 export function activeSources(input: {
   tauri: boolean;
@@ -36,6 +38,7 @@ export function activeSources(input: {
   hasLocalTracks: boolean;
   recordsEnabled: boolean;
   spotifyConnected: boolean;
+  tidalConnected?: boolean;
 }): ActiveSourceId[] {
   const active: ActiveSourceId[] = [];
   if (input.tauri ? input.folderCount > 0 : input.hasLocalTracks) {
@@ -47,12 +50,16 @@ export function activeSources(input: {
   if (input.spotifyConnected) {
     active.push('spotify');
   }
+  if (input.tidalConnected) {
+    active.push('tidal');
+  }
   return active;
 }
 
 /** Die eingerichteten Quellen in fester Reihenfolge (für die Navigation unter Musikquellen). */
 export function useConnectedSources(): ActiveSourceId[] {
   const spotifyConnected = useSpotifyStore((s) => s.connected);
+  const tidalConnected = useTidalStore((s) => s.connected);
   const recordsEnabled = useProfileStore((s) => s.recordsEnabled);
   const recordCount = useCodaStore((s) => s.records.length);
   const folderCount = useCodaStore((s) => s.localSources.length);
@@ -64,6 +71,7 @@ export function useConnectedSources(): ActiveSourceId[] {
     hasLocalTracks,
     recordsEnabled: recordsEnabled || recordCount > 0,
     spotifyConnected,
+    tidalConnected,
   });
 }
 
@@ -300,6 +308,58 @@ export function SpotifySourcePane({ onForgotten }: { onForgotten: () => void }) 
   );
 }
 
+/** Tidal: Anmeldung, Import und Sync; "Vergessen" unten rechts (mit Bestätigung), wenn verbunden. */
+export function TidalSourcePane({ onForgotten }: { onForgotten: () => void }) {
+  const t = useT();
+  const connected = useTidalStore((s) => s.connected);
+  const forget = useTidalStore((s) => s.forget);
+  // Während Import oder Sync gesperrt: der laufende Vorgang würde die gerade entfernten Inhalte wieder anlegen.
+  const busy = useTidalStore((s) => s.importing || s.syncingPlaylists);
+  const [forgetting, setForgetting] = useState(false);
+  const name = t('source.tidal');
+  return (
+    <>
+      <SourcePaneFrame
+        id="tidal"
+        icon={Waves}
+        name={name}
+        connected={connected}
+        status={tidalStatusText(connected)}
+        description={t('sources.tidal.description')}
+        footer={
+          connected ? (
+            <button
+              type="button"
+              onClick={() => setForgetting(true)}
+              disabled={busy}
+              aria-label={t('sources.forget.aria', { name })}
+              className={`${FORGET_BUTTON} disabled:cursor-not-allowed disabled:opacity-40`}
+            >
+              {t('sources.forget')}
+            </button>
+          ) : null
+        }
+      >
+        <p className="max-w-prose text-sm text-coda-textMuted">
+          {t('playlists.originNote', { source: name })}
+        </p>
+        <TidalPanel />
+      </SourcePaneFrame>
+      {forgetting ? (
+        <ForgetSourceDialog
+          name={name}
+          onCancel={() => setForgetting(false)}
+          onConfirm={async () => {
+            await forget();
+            setForgetting(false);
+            onForgotten();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
 /**
  * "Quelle hinzufügen": listet die noch nicht eingerichteten Quellen. Ein Klick öffnet die Seite der Quelle, dort wird
  * sie eingerichtet. Weitere Dienste erscheinen hier, sobald sie verfügbar sind.
@@ -312,6 +372,7 @@ export function SourceAddPane({ onChoose }: { onChoose: (id: ActiveSourceId) => 
     local: { icon: HardDrive, name: t('source.local'), description: t('sources.local.description') },
     records: { icon: Disc, name: t('records.settings.heading'), description: t('sources.records.description') },
     spotify: { icon: Radio, name: t('source.spotify'), description: t('sources.spotify.description') },
+    tidal: { icon: Waves, name: t('source.tidal'), description: t('sources.tidal.description') },
   };
   return (
     <section aria-labelledby="source-add-title" className="flex flex-col gap-6">

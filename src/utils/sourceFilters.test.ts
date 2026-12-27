@@ -18,7 +18,7 @@ describe('availableSourceFilters', () => {
   it('"Lokal" nur mit mindestens einem lokalen Titel', () => {
     expect(availableSourceFilters([track('spotify')])).not.toContain('local');
     expect(availableSourceFilters([track('spotify'), track('local')])).toEqual(['all', 'local', 'spotify']);
-    expect(availableSourceFilters([track('spotify', 'local')])).toEqual(['all', 'local', 'spotify']);
+    expect(availableSourceFilters([track('spotify', 'local')])).toEqual(['all', 'local', 'spotify', 'only:local', 'only:spotify']);
   });
 
   it('"Spotify" bei Verbindung ODER mindestens einem Spotify-Titel', () => {

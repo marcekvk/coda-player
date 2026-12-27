@@ -21,6 +21,18 @@ function withoutLocalFile(track: CodaTrack): CodaTrack {
   return rest;
 }
 
+/** Angaben, die zu genau einer Quelle gehören, entfernen. */
+function withoutSourceDetails(track: CodaTrack, source: CodaSource): CodaTrack {
+  if (source === 'local') {
+    return withoutLocalFile(track);
+  }
+  if (source === 'tidal') {
+    const { tidalAlbumId: _album, ...rest } = track;
+    return rest;
+  }
+  return track;
+}
+
 export function planSourceForget(
   tracks: readonly CodaTrack[],
   playlists: readonly CodaPlaylist[],
@@ -40,7 +52,7 @@ export function planSourceForget(
     }
     const { [source]: _dropped, ...sourceIds } = track.sourceIds ?? {};
     keptTracks.push({
-      ...(source === 'local' ? withoutLocalFile(track) : track),
+      ...withoutSourceDetails(track, source),
       sources: remaining,
       sourceIds: Object.keys(sourceIds).length > 0 ? sourceIds : undefined,
       activeSource: track.activeSource === source ? remaining[0] : track.activeSource,

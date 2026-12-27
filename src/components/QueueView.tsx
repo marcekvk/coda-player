@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent, KeyboardEvent, ReactNode } from 'react';
-import { ArrowDown, ArrowUp, GripVertical, ListPlus, ListX, Play, Shuffle, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, GripVertical, ListPlus, ListX, Shuffle, X } from 'lucide-react';
 import { useSourceFilter } from '../hooks/useSourceFilter';
 import { useTrackSelection } from '../hooks/useTrackSelection';
 import { useFormat, useT } from '../i18n/react';
@@ -9,7 +9,7 @@ import { announce } from '../store/useNoticeStore';
 import { useNavStore } from '../store/useNavStore';
 import type { CodaTrack } from '../types/music';
 import { albumKey } from '../utils/albums';
-import { formatDuration, sourceLabel } from '../utils/formatters';
+import { formatDuration, sourceFilterLabel } from '../utils/formatters';
 import { dropTargetIndex } from '../utils/homeSelection';
 import type { DropPosition } from '../utils/homeSelection';
 import { PLAY_HISTORY_LIMIT, uniqueHistoryTrackIds } from '../utils/playHistory';
@@ -23,6 +23,8 @@ import { PageHeader, PageToolbar, SegmentedToggle } from './PageHeader';
 import { AddToPlaylistMenu } from './AddToPlaylistMenu';
 import { QueueButton } from './TrackRowActions';
 import { CoverImage } from './TrackTable';
+import { playsInCoda } from '../tidal/playable';
+import { PlayGlyph } from './TidalPlayback';
 import { Tooltip } from './Tooltip';
 import { TrackMenu } from './TrackMenu';
 
@@ -124,7 +126,7 @@ function FillControls() {
         <span>
           {t('queue.fill.useFilter')}
           <span className="ml-1 text-xs">
-            ({sourceFilter === 'all' ? t('queue.fill.filterAll') : t('queue.fill.filterCurrent', { source: sourceLabel(sourceFilter) })})
+            ({sourceFilter === 'all' ? t('queue.fill.filterAll') : t('queue.fill.filterCurrent', { source: sourceFilterLabel(sourceFilter) })})
           </span>
         </span>
       </label>
@@ -324,17 +326,17 @@ function QueueList({ shown, count }: { shown: QueueEntry[]; count: number }) {
                     <ArrowDown className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </Tooltip>
-                <Tooltip label={t('queue.playNow')} align="end">
+                <Tooltip label={t(playsInCoda(track) ? 'queue.playNow' : 'tidal.openInApp')} align="end">
                   <button
                     type="button"
-                    aria-label={t('queue.playNowAria', { title: track.title })}
+                    aria-label={t(playsInCoda(track) ? 'queue.playNowAria' : 'tidal.openAria', { title: track.title })}
                     onClick={() => {
                       removeFromQueue(index);
                       play(track);
                     }}
                     className={`rounded p-1.5 text-coda-textMuted transition-colors hover:text-coda-accentText ${FOCUS_RING}`}
                   >
-                    <Play className="h-4 w-4" aria-hidden="true" />
+                    <PlayGlyph track={track} className="h-4 w-4" />
                   </button>
                 </Tooltip>
                 <Tooltip label={t('queue.remove')} align="end">
@@ -521,14 +523,14 @@ function HistoryPanel({ onOpenPlaylist }: { onOpenPlaylist?: (playlistId: string
                     />
                   }
                 >
-                  <Tooltip label={t('queue.playNow')} align="end">
+                  <Tooltip label={t(playsInCoda(track) ? 'queue.playNow' : 'tidal.openInApp')} align="end">
                     <button
                       type="button"
-                      aria-label={t('queue.playNowAria', { title: track.title })}
+                      aria-label={t(playsInCoda(track) ? 'queue.playNowAria' : 'tidal.openAria', { title: track.title })}
                       onClick={() => play(track, visibleIds)}
                       className={`rounded p-1.5 text-coda-textMuted transition-colors hover:text-coda-accentText ${FOCUS_RING}`}
                     >
-                      <Play className="h-4 w-4" aria-hidden="true" />
+                      <PlayGlyph track={track} className="h-4 w-4" />
                     </button>
                   </Tooltip>
                   <LikeButton track={track} />

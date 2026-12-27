@@ -23,8 +23,12 @@ import { recordPlay, removeFromPlayHistory, replaceInPlayHistory, sanitizePlayHi
 import { normalizeRecordInput, sanitizeRecords } from '../utils/records';
 import type { NormalizedRecord, RecordInput, RecordInputError } from '../utils/records';
 import { applySyncedCover, sanitizePlaylistCover, sanitizePlaylistCovers, withoutCustomCover } from '../utils/playlistCover';
+import { matchesSourceFilter } from '../utils/sourceFilters';
+import { goneTrackIdSet } from '../utils/playlistGone';
 import { moveId, moveIds } from '../utils/playlistOrder';
 import { planSourceForget } from '../utils/forgetSource';
+import { openInTidalWithNotice, tidalTrackTarget } from '../tidal/openInTidal';
+import { playsInCoda } from '../tidal/playable';
 import { createIdbBackend } from './idbBackend';
 import { patchPersistStatus } from './persistStatus';
 import { createThrottledStorage } from './persistStorage';
@@ -63,6 +67,8 @@ export interface AddTrackInput {
   source: CodaSource;
   /** ID des Tracks bei der Quelle (z. B. Spotify-Track-ID); dient auch zum Wiedererkennen ohne ISRC. */
   sourceId?: string;
+  /** Album-ID bei Tidal (nur Quelle Tidal). */
+  tidalAlbumId?: string;
 }
 
 /** Optionale Felder, die per `null` entfernt werden können. */
@@ -102,6 +108,8 @@ export interface MirrorPlaylistInput {
 export interface MirrorPlaylistResult {
   status: 'created' | 'updated';
   playlistId: string;
+  /** Titel, die seit diesem Sync beim Dienst nicht mehr in der Playlist stehen (in Coda bleiben sie). */
+  newlyGone: number;
 }
 
 export interface CodaStoreState {
@@ -293,9 +301,14 @@ export interface CodaStoreActions {
   /**
    * Legt die Spiegelung einer Quellplaylist an oder aktualisiert sie (Zuordnung über
    * `origin.source` + `origin.externalId`). Name, Beschreibung und Titelreihenfolge folgen der
-   * Quelle; Titel der Bibliothek bleiben unangetastet.
+   * Quelle; Titel, die dort fehlen, bleiben in der Playlist und stehen in `goneTrackIds`.
    */
   upsertMirroredPlaylist: (input: MirrorPlaylistInput) => MirrorPlaylistResult;
+  /**
+   * Kennzeichnet gespiegelte Playlists von `source`, die der Dienst nicht mehr auflistet (`origin.missingSince`), und lässt
+   * sie sonst unverändert. Gibt zurück, wie viele neu dazugekommen sind.
+   */
+  markMissingPlaylists: (source: CodaSource, presentExternalIds: readonly string[], at: string) => number;
 }
 
 export type CodaStore = CodaStoreState & CodaStoreActions;
@@ -697,7 +710,17 @@ export const useCodaStore = create<CodaStore>()(
     (set, get) => ({
       ...initialState,
 
-      play: (track, context) =>
+      play: (track, context) => {
+        if (!playsInCoda(track)) {
+          // Läuft nur in Tidal: dort öffnen. Was in Coda gerade spielt, bleibt unverändert.
+          const target = tidalTrackTarget(track);
+          if (target) {
+            openInTidalWithNotice(target);
+          } else {
+            set({ playbackError: t('tidal.msg.noId') });
+          }
+          return;
+        }
         set((state) => {
           const contextIds =
             context ?? (state.contextIds.includes(track.id) ? state.contextIds : [track.id]);
@@ -715,7 +738,8 @@ export const useCodaStore = create<CodaStore>()(
                 : state.history,
             playHistory: recordPlay(state.playHistory, track.id, new Date().toISOString()),
           };
-        }),
+        });
+      },
 
       next: (auto = false) => {
         const state = get();
@@ -723,9 +747,11 @@ export const useCodaStore = create<CodaStore>()(
           set({ progressSec: 0, isPlaying: true });
           return true;
         }
-        const known = new Set(state.tracks.map((t) => t.id));
+        // Titel, die nur in Tidal laufen, werden übersprungen. Der Fortsetzungspunkt bleibt im Kontext, auch wenn er inzwischen
+        // auf Tidal umgestellt wurde; sonst finge die Liste wieder von vorn an.
+        const known = new Set(state.tracks.filter(playsInCoda).map((t) => t.id));
         const queue = state.queue.filter((id) => known.has(id));
-        const contextIds = state.contextIds.filter((id) => known.has(id));
+        const contextIds = state.contextIds.filter((id) => known.has(id) || id === state.anchorId);
         const current = state.currentTrack;
         // Der Fortsetzungspunkt ist der zuletzt aus dem Kontext gespielte Titel. Ein
         // eingereihter Titel, der zufällig auch im Kontext liegt, verschiebt ihn nicht.
@@ -738,7 +764,7 @@ export const useCodaStore = create<CodaStore>()(
           shuffle: state.shuffle,
           repeat: state.repeat,
         });
-        const track = pick ? state.tracks.find((t) => t.id === pick.trackId) : undefined;
+        const track = pick ? state.tracks.find((t) => t.id === pick.trackId && playsInCoda(t)) : undefined;
         if (!pick || !track) {
           if (auto) {
             set({ isPlaying: false });
@@ -768,7 +794,7 @@ export const useCodaStore = create<CodaStore>()(
           set({ progressSec: 0 });
           return;
         }
-        const known = new Set(state.tracks.map((t) => t.id));
+        const known = new Set(state.tracks.filter(playsInCoda).map((t) => t.id));
         let previousId: string | null = null;
         let history = state.history;
         while (history.length > 0 && previousId === null) {
@@ -779,12 +805,12 @@ export const useCodaStore = create<CodaStore>()(
           }
         }
         if (previousId === null && !state.shuffle) {
-          const contextIds = state.contextIds.filter((id) => known.has(id));
+          const contextIds = state.contextIds.filter((id) => known.has(id) || id === state.anchorId);
           const cursorId =
             state.anchorId ?? (contextIds.includes(current.id) ? current.id : null);
           previousId = pickPrevious(contextIds, cursorId, state.repeat);
         }
-        const track = previousId ? state.tracks.find((t) => t.id === previousId) : undefined;
+        const track = previousId ? state.tracks.find((t) => t.id === previousId && playsInCoda(t)) : undefined;
         if (!track) {
           set({ progressSec: 0 });
           return;
@@ -802,12 +828,12 @@ export const useCodaStore = create<CodaStore>()(
 
       addToQueue: (trackId) =>
         set((state) =>
-          state.tracks.some((t) => t.id === trackId) ? { queue: [...state.queue, trackId] } : {},
+          state.tracks.some((t) => t.id === trackId && playsInCoda(t)) ? { queue: [...state.queue, trackId] } : {},
         ),
 
       playNextInQueue: (trackId) =>
         set((state) =>
-          state.tracks.some((t) => t.id === trackId) ? { queue: [trackId, ...state.queue] } : {},
+          state.tracks.some((t) => t.id === trackId && playsInCoda(t)) ? { queue: [trackId, ...state.queue] } : {},
         ),
 
       removeFromQueue: (index) =>
@@ -873,6 +899,8 @@ export const useCodaStore = create<CodaStore>()(
           return {
             tracks: state.tracks.map((t) => (t.id === trackId ? updated : t)),
             currentTrack: state.currentTrack?.id === trackId ? updated : state.currentTrack,
+            // Umstellen auf Tidal hält an, statt ungefragt Tidal zu öffnen.
+            ...(state.currentTrack?.id === trackId && !playsInCoda(updated) ? { isPlaying: false } : {}),
           };
         }),
 
@@ -932,7 +960,7 @@ export const useCodaStore = create<CodaStore>()(
 
       appendToQueue: (trackIds) => {
         const state = get();
-        const known = new Set(state.tracks.map((track) => track.id));
+        const known = new Set(state.tracks.filter(playsInCoda).map((track) => track.id));
         const queued = new Set(state.queue);
         const added = [...new Set(trackIds)].filter((id) => known.has(id) && !queued.has(id));
         if (added.length > 0) {
@@ -1204,11 +1232,21 @@ export const useCodaStore = create<CodaStore>()(
           const addsCover =
             !existing.coverUrl && input.coverUrl !== '' && !existing.editedFields?.includes('coverUrl');
           const filled = missingAlbumFields(existing, input);
+          // Nur bei gleichem Album: Ein Titel kann in Coda auf einem anderen Album liegen als bei Tidal (Compilation).
+          if (
+            input.tidalAlbumId &&
+            existing.tidalAlbumId !== input.tidalAlbumId &&
+            normalizeSearchText(filled.album ?? existing.album) === normalizeSearchText(input.album)
+          ) {
+            filled.tidalAlbumId = input.tidalAlbumId;
+          }
           if (addsSource || addsId || addsCover || Object.keys(filled).length > 0) {
             const merged: CodaTrack = {
               ...existing,
               ...filled,
               sources: addsSource ? [...existing.sources, input.source] : existing.sources,
+              // Tidal-Titel laufen außerhalb von Coda: Kommt eine Quelle dazu, die Coda selbst abspielt, gilt diese.
+              activeSource: addsSource && existing.activeSource === 'tidal' ? input.source : existing.activeSource,
               coverUrl: addsCover ? input.coverUrl : existing.coverUrl,
               ...(sourceId !== undefined
                 ? { sourceIds: { ...existing.sourceIds, [input.source]: sourceId } }
@@ -1235,6 +1273,7 @@ export const useCodaStore = create<CodaStore>()(
           sources: [input.source],
           activeSource: input.source,
           ...(sourceId !== undefined ? { sourceIds: { [input.source]: sourceId } } : {}),
+          ...(input.tidalAlbumId ? { tidalAlbumId: input.tidalAlbumId } : {}),
           addedAt: new Date().toISOString(),
         };
         set((state) => ({ tracks: [...state.tracks, track] }));
@@ -1327,7 +1366,18 @@ export const useCodaStore = create<CodaStore>()(
           const unique = (ids: string[]) => [...new Set(ids)];
           return {
             tracks: state.tracks.filter((t) => t.id !== fromId),
-            playlists: state.playlists.map((p) => ({ ...p, trackIds: unique(p.trackIds.map(swap)) })),
+            playlists: state.playlists.map((p) => ({
+              ...p,
+              trackIds: unique(p.trackIds.map(swap)),
+              // Steht der Zieltitel selbst noch in der Playlist des Dienstes, ist der zusammengeführte nicht mehr „nur in Coda“.
+              ...(Array.isArray(p.goneTrackIds)
+                ? {
+                    goneTrackIds: p.goneTrackIds.flatMap((id) =>
+                      id !== fromId ? [id] : p.trackIds.includes(intoId) ? [] : [intoId],
+                    ),
+                  }
+                : {}),
+            })),
             queue: state.queue.map(swap),
             contextIds: unique(state.contextIds.map(swap)),
             history: state.history.map(swap),
@@ -1350,24 +1400,31 @@ export const useCodaStore = create<CodaStore>()(
           (p) => p.origin?.source === input.source && p.origin.externalId === input.externalId,
         );
         if (existing) {
+          const merged = mergeMirroredTrackIds(existing.trackIds, input.trackIds, get().tracks, input.source);
+          const knownGone = goneTrackIdSet(existing);
           set((state) => ({
             playlists: state.playlists.map((p) => {
               if (p.id !== existing.id) {
                 return p;
               }
-              const { description: _old, coverUrl: _cover, customCover: _custom, syncCoverUrl: _sync, ...rest } = p;
+              const { description: _old, coverUrl: _cover, customCover: _custom, syncCoverUrl: _sync, goneTrackIds: _gone, ...rest } = p;
               return {
                 ...rest,
                 name,
                 ...(description ? { description } : {}),
-                trackIds: mergeMirroredTrackIds(p.trackIds, input.trackIds, state.tracks, input.source),
+                trackIds: merged.trackIds,
+                ...(merged.goneTrackIds.length > 0 ? { goneTrackIds: merged.goneTrackIds } : {}),
                 origin,
                 // Ein eigenes Cover bleibt; sonst gilt das Cover des Dienstes.
                 ...applySyncedCover(p, input.coverUrl),
               };
             }),
           }));
-          return { status: 'updated', playlistId: existing.id };
+          return {
+            status: 'updated',
+            playlistId: existing.id,
+            newlyGone: merged.goneTrackIds.filter((id) => !knownGone.has(id)).length,
+          };
         }
         const playlist: CodaPlaylist = {
           id: createId('pl'),
@@ -1379,7 +1436,24 @@ export const useCodaStore = create<CodaStore>()(
           ...applySyncedCover({}, input.coverUrl),
         };
         set((state) => ({ playlists: [...state.playlists, playlist] }));
-        return { status: 'created', playlistId: playlist.id };
+        return { status: 'created', playlistId: playlist.id, newlyGone: 0 };
+      },
+
+      markMissingPlaylists: (source, presentExternalIds, at) => {
+        const present = new Set(presentExternalIds);
+        const missing = new Set(
+          get()
+            .playlists.filter((p) => p.origin?.source === source && !p.origin.missingSince && !present.has(p.origin.externalId))
+            .map((p) => p.id),
+        );
+        if (missing.size > 0) {
+          set((state) => ({
+            playlists: state.playlists.map((p) =>
+              p.origin && missing.has(p.id) ? { ...p, origin: { ...p.origin, missingSince: at } } : p,
+            ),
+          }));
+        }
+        return missing.size;
       },
 
     }),
@@ -1427,7 +1501,7 @@ export function filterTracks(
     return tracks;
   }
   return tracks.filter((track) => {
-    if (sourceFilter !== 'all' && !track.sources.includes(sourceFilter)) {
+    if (!matchesSourceFilter(track.sources, sourceFilter)) {
       return false;
     }
     if (!query) {

@@ -1,12 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Disc, FileAudio, FolderSearch, ListEnd, Pause, Play, RotateCw, Shuffle, User, X } from 'lucide-react';
+import { Disc, FileAudio, FolderSearch, ListEnd, Pause, Play, RotateCw, Shuffle, User, X, ExternalLink } from 'lucide-react';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { VIRTUALIZE_MIN_ROWS, useWindowedRows } from '../hooks/useWindowedRows';
 import { usePlaylistReorder } from '../hooks/usePlaylistReorder';
 import { useTrackSelection } from '../hooks/useTrackSelection';
-import { useT } from '../i18n/react';
+import { useFormat, useT } from '../i18n/react';
 import { applyFilterForAlbum, applyFilterForPlaylist } from '../store/openTargetFilter';
 import { useCodaStore } from '../store/useCodaStore';
 import { PLAYLIST_DETAIL_PREFIX, useNavStore } from '../store/useNavStore';
@@ -35,6 +35,13 @@ import { useVinylRecord } from '../hooks/useVinylRecord';
 import { ShareButton } from './ShareButton';
 import { PopupMenu } from './PopupMenu';
 import type { PopupMenuItem } from './PopupMenu';
+import { openInTidalWithNotice, tidalAlbumTarget, tidalPlayAllTarget, tidalPlaylistTarget } from '../tidal/openInTidal';
+import type { TidalTarget } from '../tidal/openInTidal';
+import { goneTrackIdSet } from '../utils/playlistGone';
+import { playlistCsvFileName, playlistsToCsv } from '../utils/playlistsCsv';
+import { saveTextFile } from '../utils/saveTextFile';
+import { playsInCoda } from '../tidal/playable';
+import { PlayGlyph, TidalPlaybackNote } from './TidalPlayback';
 import { ShelfAddIcon } from './ShelfAddIcon';
 import { artistKey } from '../utils/artists';
 import { TrackMenu } from './TrackMenu';
@@ -199,10 +206,11 @@ interface AlbumMenuProps {
   /** Künstler, wenn alle Titel denselben haben (sonst gibt es keinen Eintrag). */
   artist: string | null;
   revealPath: string | null;
+  tidalTarget: TidalTarget | null;
 }
 
 /** 3-Punkte-Menü für Alben ohne Platte: Künstler öffnen und, sofern lokal, "Im Finder zeigen". Teilen steht als Icon in der Zeile. */
-function AlbumMenu({ title, artist, revealPath }: AlbumMenuProps) {
+function AlbumMenu({ title, artist, revealPath, tidalTarget }: AlbumMenuProps) {
   const t = useT();
   const openArtist = useNavStore((s) => s.openArtist);
   const items: PopupMenuItem[] = [
@@ -226,6 +234,16 @@ function AlbumMenu({ title, artist, revealPath }: AlbumMenuProps) {
           },
         ]
       : []),
+    ...(tidalTarget
+      ? [
+          {
+            id: 'tidal',
+            label: t('tidal.openInApp'),
+            icon: <ExternalLink className="h-4 w-4" aria-hidden="true" />,
+            onSelect: () => openInTidalWithNotice(tidalTarget),
+          },
+        ]
+      : []),
   ];
   if (items.length === 0) {
     return null;
@@ -243,6 +261,7 @@ function AlbumMenu({ title, artist, revealPath }: AlbumMenuProps) {
 
 function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumDialogProps) {
   const t = useT();
+  const format = useFormat();
   const reduced = useReducedMotion();
   const [flipped, setFlipped] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -273,6 +292,7 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
   // Playlist-Modus: Titel in Playlist-Reihenfolge, Cover aus Playlist oder Mosaik; ohne Regal, Like und "Zu Playlist".
   const isRecord = record !== undefined;
   const isPlaylist = playlist !== undefined;
+  const goneIds = useMemo(() => (playlist ? goneTrackIdSet(playlist) : new Set<string>()), [playlist]);
   const playable = group.tracks.length > 0;
   const filesImport = useRecordFilesImport();
   const deleteRecord = useDeleteRecord();
@@ -292,8 +312,8 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
   const selection = useTrackSelection(orderedIds);
   const duration = formatAlbumDuration(albumDuration(group.tracks));
   const hasCoverArea = isPlaylist || !group.isNoAlbum || group.coverUrl !== '';
-  // Quelle(n) der Titel des Albums (lokal, Spotify, …): ein Tag je Quelle, unter dem Cover.
-  const albumSources = [...new Set(group.tracks.map((track) => track.activeSource))];
+  // Alle Quellen, bei denen es Titel des Albums gibt (nicht nur die, über die Coda abspielt): ein Tag je Quelle, unter dem Cover.
+  const albumSources = [...new Set(group.tracks.flatMap((track) => track.sources))];
   const tableRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLTableSectionElement>(null);
   const virtualized = isPlaylist && group.tracks.length >= VIRTUALIZE_MIN_ROWS;
@@ -433,29 +453,30 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
     }
   };
 
-  const handlePlayAll = () => {
-    const request = isPlaylist
-      ? group.tracks.length > 0
-        ? { track: group.tracks[0], contextIds: orderedIds }
-        : null
-      : albumPlayRequest(group.tracks);
-    if (request) {
-      play(request.track, request.contextIds);
+  // Läuft alles nur in Tidal, führt der Hauptknopf dorthin (ganzes Album bzw. ganze Playlist); Mischen und Warteschlange entfallen.
+  const codaPlayable = group.tracks.some(playsInCoda);
+  const tidalAllTarget = tidalPlayAllTarget(group.tracks, playlist);
+
+  /** Startet beim ersten Titel, den Coda selbst spielt; der Kontext bleibt die ganze Liste (der Rest wird übersprungen). */
+  const playFrom = (contextIds: string[]) => {
+    const first = contextIds
+      .map((id) => group.tracks.find((track) => track.id === id))
+      .find((track) => track !== undefined && playsInCoda(track));
+    if (first) {
+      play(first, contextIds);
     }
   };
 
-  const handleShuffle = () => {
-    const request = shuffledAlbumRequest(group.tracks);
-    if (request) {
-      play(request.track, request.contextIds);
-    }
-  };
+  const handlePlayAll = () => playFrom(orderedIds);
+
+  const handleShuffle = () => playFrom(shuffledAlbumRequest(group.tracks)?.contextIds ?? []);
 
   const handleQueue = () => {
-    for (const id of orderedIds) {
+    const ids = orderedIds.filter((id) => group.tracks.some((track) => track.id === id && playsInCoda(track)));
+    for (const id of ids) {
       addToQueue(id);
     }
-    setMessage(t('albums.queued', { tracks: t('count.tracks', { count: orderedIds.length }) }));
+    setMessage(t('albums.queued', { tracks: t('count.tracks', { count: ids.length }) }));
   };
 
   // Der erste lokale Titel des Albums zeigt im Finder den Ordner des Albums.
@@ -477,6 +498,21 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
     }
   };
 
+  const handleExportPlaylist = async () => {
+    if (!playlist) {
+      return;
+    }
+    const { tracks, favoritesPlaylistId } = useCodaStore.getState();
+    try {
+      const csv = playlistsToCsv([playlist], tracks, favoritesPlaylistId);
+      if (await saveTextFile(playlistCsvFileName(group.title), csv, 'text/csv;charset=utf-8')) {
+        setMessage(t('playlistsCsv.done'));
+      }
+    } catch {
+      setMessage(t('playlistsCsv.failed'));
+    }
+  };
+
   const handleDeletePlaylist = () => {
     if (playlist && deletePlaylist({ id: playlist.id, name: group.title })) {
       onClose();
@@ -491,7 +527,14 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
     >
       {/* Zeile 1: die Hauptaktionen; eine Platte ohne Dateien bietet stattdessen "Audiodateien hinzufügen". */}
       <div className="flex flex-wrap items-center gap-2">
-        {playable ? (
+        {playable && !codaPlayable ? (
+          tidalAllTarget ? (
+            <button type="button" onClick={() => openInTidalWithNotice(tidalAllTarget)} className={PRIMARY_BUTTON}>
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              {t('tidal.openInApp')}
+            </button>
+          ) : null
+        ) : playable ? (
           <>
             <button type="button" onClick={handlePlayAll} className={PRIMARY_BUTTON}>
               <Play className="h-4 w-4" aria-hidden="true" />
@@ -513,11 +556,13 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
       <div className="flex flex-wrap items-center gap-2">
         {playable ? (
           <>
-            <Tooltip label={t('albums.queue')} align="start">
-              <button type="button" onClick={handleQueue} aria-label={t('albums.queue')} className={ICON_BUTTON}>
-                <ListEnd className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </Tooltip>
+            {codaPlayable ? (
+              <Tooltip label={t('albums.queue')} align="start">
+                <button type="button" onClick={handleQueue} aria-label={t('albums.queue')} className={ICON_BUTTON}>
+                  <ListEnd className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </Tooltip>
+            ) : null}
             {isPlaylist ? null : <AddToPlaylistMenu trackIds={orderedIds} iconOnly buttonClassName={ICON_BUTTON} />}
           </>
         ) : null}
@@ -607,6 +652,8 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
                 onEdit={setEditing}
                 onMove={() => setMoving(true)}
                 onDelete={handleDeletePlaylist}
+                onExport={() => void handleExportPlaylist()}
+                tidalTarget={tidalPlaylistTarget(playlist)}
                 className="ml-auto inline-flex"
                 buttonClassName={`rounded-full bg-coda-base/70 p-2 text-coda-textMuted backdrop-blur transition-colors duration-coda hover:text-coda-text ${FOCUS_RING}`}
               />
@@ -625,6 +672,7 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
                 title={group.title}
                 artist={group.tracks.every((track) => !artistDiffers(track, group.artist)) && group.artist ? group.artist : null}
                 revealPath={revealTrack?.localPath ?? null}
+                tidalTarget={group.isNoAlbum ? null : tidalAlbumTarget(group.tracks)}
               />
             )}
           </div>
@@ -663,6 +711,14 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
                         {t('playlists.origin.own')}
                       </span>
                       )}
+                      {playlist.origin?.missingSince ? (
+                        <span data-testid="playlist-missing" className="basis-full">
+                          {t('playlists.missingNote', {
+                            source: originLabel(playlist.origin) ?? '',
+                            date: format.date(playlist.origin.missingSince),
+                          })}
+                        </span>
+                      ) : null}
                     </p>
                     ) : null}
                       {!playlist && albumSources.length > 0 ? (
@@ -680,8 +736,9 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
                     <p className="text-xs font-medium uppercase tracking-[0.2em] text-coda-textMuted">
                       {isRecord ? t('records.kind') : isPlaylist ? t('playlists.kind') : t('albums.kind')}
                     </p>
-                    {/* Der Titel belegt immer drei Zeilen und wird danach gekürzt (voller Titel im Tooltip), damit Interpret und Angaben nicht springen. */}
-                    <h2 className="mt-2 flex min-h-[3.75em] items-start gap-3 text-3xl font-semibold leading-tight tracking-tight text-coda-text sm:text-5xl">
+                    {/* `sm:text-5xl` setzt die Zeilenhöhe auf 1 zurück; ohne `sm:leading-tight` schneidet line-clamp Unterlängen (g, p, y) ab.
+                        Der Titel belegt immer drei Zeilen und wird danach gekürzt (voller Titel im Tooltip), damit Interpret und Angaben nicht springen. */}
+                    <h2 className="mt-2 flex min-h-[3.75em] items-start gap-3 text-3xl font-semibold leading-tight tracking-tight text-coda-text sm:text-5xl sm:leading-tight">
                       {playlist ? <FavoritesStar playlistId={playlist.id} className="[&_svg]:h-7 [&_svg]:w-7 sm:[&_svg]:h-9 sm:[&_svg]:w-9" /> : null}
                       <span className="line-clamp-3 min-w-0 break-words" title={group.title}>
                         {group.title}
@@ -695,6 +752,7 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
                     <p role="status" className="mt-3 min-h-[1rem] text-xs text-coda-textMuted">
                       {message}
                     </p>
+                    <TidalPlaybackNote tracks={group.tracks} target={tidalAllTarget} />
                     {/* Zusätzliche Angaben stehen unter den Aktionen, damit sie die Kopfzeile nicht verschieben. */}
                     {playlist ? (
                       <div className="mt-4 space-y-2">
@@ -842,7 +900,7 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
                                     <button
                                       type="button"
                                       aria-label={t('tracks.playAria', {
-                                        action: showPause ? t('tracks.pausing') : t('tracks.playing'),
+                                        action: !playsInCoda(track) ? t('tidal.openInApp') : showPause ? t('tracks.pausing') : t('tracks.playing'),
                                         title: track.title,
                                         artist: track.artist,
                                       })}
@@ -862,7 +920,7 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
                                         aria-hidden="true"
                                         className={`absolute inset-0 flex items-center justify-center text-coda-accentText transition-opacity duration-150 ${isCurrent ? 'opacity-100' : 'opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100'}`}
                                       >
-                                        {showPause ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                                        {showPause ? <Pause className="h-4 w-4" /> : <PlayGlyph track={track} className="h-4 w-4" />}
                                       </span>
                                     </button>
                                   </td>
@@ -871,6 +929,17 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
                                       className={`flex items-center gap-2 font-medium ${isCurrent ? 'text-coda-accentText' : 'text-coda-text'}`}
                                     >
                                       <span className="min-w-0 truncate">{track.title}</span>
+                                      {goneIds.has(track.id) ? (
+                                        <Tooltip
+                                          label={t('playlists.goneTooltip', { source: originLabel(playlist?.origin) ?? '' })}
+                                          decorative
+                                          className="inline-flex shrink-0"
+                                        >
+                                          <span className="rounded-full border border-coda-border px-2 py-0.5 text-xs font-normal text-coda-textMuted">
+                                            {t('playlists.onlyInCoda')}
+                                          </span>
+                                        </Tooltip>
+                                      ) : null}
                                       {/* Titel ohne Datei bleiben in der Playlist; der Hinweis ist derselbe wie in der Titelliste. */}
                                       {isPlaylist && track.missing ? (
                                         <span className="shrink-0 rounded-full border border-coda-danger px-2 py-0.5 text-xs font-normal text-coda-danger">

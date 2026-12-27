@@ -1,5 +1,5 @@
 import type { KeyboardEvent, MouseEvent } from 'react';
-import { Pause, PictureInPicture2, Pin, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react';
+import { ExternalLink, Pause, PictureInPicture2, Pin, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react';
 import { useT } from '../i18n/react';
 import { useMiniMode } from '../platform/useMiniMode';
 import { isTauri } from '../platform/isTauri';
@@ -10,6 +10,8 @@ import { CoverImage } from './CoverImage';
 import { LikeButton, useIsLiked } from './LikeButton';
 import { NoticeHost } from './NoticeHost';
 import { ShareButton } from './ShareButton';
+import { openInTidalWithNotice, tidalTrackTarget } from '../tidal/openInTidal';
+import { playsInCoda } from '../tidal/playable';
 import { Tooltip } from './Tooltip';
 
 // Der Mini-Player hat immer einen dunklen Cover-Hintergrund, auch im Hellmodus. Darum feste Farben (weiß/Schwarz-Verlauf)
@@ -63,7 +65,15 @@ export function MiniPlayer() {
   );
   const progressRatio = durationSec > 0 ? Math.min(1, progressSec / durationSec) : 0;
 
+  // Ein Titel, der nur in Tidal läuft (Quelle umgestellt oder aus einem älteren Stand): der Knopf führt dorthin.
+  const externalTarget = currentTrack && !playsInCoda(currentTrack) ? tidalTrackTarget(currentTrack) : null;
+  const playLabel = externalTarget ? t('tidal.openInApp') : isPlaying ? t('player.pause') : t('player.play');
+
   const handleTogglePlay = () => {
+    if (externalTarget) {
+      openInTidalWithNotice(externalTarget);
+      return;
+    }
     // Am Ende des Titels startet ein erneuter Klick von vorn (wie in der Vollansicht).
     if (!isPlaying && hasTrack && durationSec > 0 && progressSec >= durationSec) {
       seek(0);
@@ -230,15 +240,15 @@ export function MiniPlayer() {
                 <SkipBack className={`${iconSize} fill-current`} aria-hidden="true" />
               </button>
             </Tooltip>
-            <Tooltip label={isPlaying ? t('player.pause') : t('player.play')}>
+            <Tooltip label={playLabel}>
               <button
                 type="button"
                 onClick={handleTogglePlay}
                 disabled={!hasTrack}
-                aria-label={isPlaying ? t('player.pause') : t('player.play')}
+                aria-label={playLabel}
                 className={`pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-coda-accent text-coda-onAccent transition-colors hover:bg-coda-accentHover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-coda-accent ${FOCUS_RING}`}
               >
-                {isPlaying ? <Pause className="h-6 w-6 fill-current" aria-hidden="true" /> : <Play className="h-6 w-6 fill-current" aria-hidden="true" />}
+                {externalTarget ? <ExternalLink className="h-6 w-6" aria-hidden="true" /> : isPlaying ? <Pause className="h-6 w-6 fill-current" aria-hidden="true" /> : <Play className="h-6 w-6 fill-current" aria-hidden="true" />}
               </button>
             </Tooltip>
             <Tooltip label={t('player.next')}>

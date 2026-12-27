@@ -13,6 +13,7 @@ import {
   SOURCE_ORDER,
   SourceAddPane,
   SpotifySourcePane,
+  TidalSourcePane,
   useConnectedSources,
 } from './SourcesSection';
 import type { ActiveSourceId } from './SourcesSection';
@@ -28,17 +29,20 @@ export type SettingsPane =
   | 'source-add'
   | 'source-local'
   | 'source-records'
-  | 'source-spotify';
+  | 'source-spotify'
+  | 'source-tidal';
 
 const SOURCE_PANE: Record<ActiveSourceId, SettingsPane> = {
   local: 'source-local',
   records: 'source-records',
   spotify: 'source-spotify',
+  tidal: 'source-tidal',
 };
 const SOURCE_LABEL_KEY: Record<ActiveSourceId, TranslationKey> = {
   local: 'source.local',
   records: 'records.settings.heading',
   spotify: 'source.spotify',
+  tidal: 'source.tidal',
 };
 
 /** Die Quelle, zu der eine Seite gehört (`null` für alle anderen Seiten). */
@@ -153,6 +157,9 @@ export function SettingsOverlay({
       break;
     case 'source-spotify':
       content = <SpotifySourcePane onForgotten={() => onPaneChange('source-add')} />;
+      break;
+    case 'source-tidal':
+      content = <TidalSourcePane onForgotten={() => onPaneChange('source-add')} />;
       break;
   }
 

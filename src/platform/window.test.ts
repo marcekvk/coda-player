@@ -99,7 +99,7 @@ describe('Fenstersteuerung (Mini-Modus)', () => {
   it('tut im Browser nichts', async () => {
     setTauri(false);
     expect(await enterMiniWindow({ alwaysOnTop: true })).toBe(false);
-    expect(await exitMiniWindow({ alwaysOnTop: true })).toBe(false);
+    expect(await exitMiniWindow()).toBe(false);
     await setWindowAlwaysOnTop(true);
     expect(win.calls).toEqual([]);
   });
@@ -125,7 +125,7 @@ describe('Fenstersteuerung (Mini-Modus)', () => {
   it('stellt Größe, Position und Mindestgröße der Vollansicht wieder her', async () => {
     await enterMiniWindow({ alwaysOnTop: true });
     win.calls = [];
-    await exitMiniWindow({ alwaysOnTop: false });
+    await exitMiniWindow();
     expect(win.calls).toEqual([
       'top:false',
       `min:${FULL_MIN_SIZE.width}x${FULL_MIN_SIZE.height}`,
@@ -134,19 +134,19 @@ describe('Fenstersteuerung (Mini-Modus)', () => {
     ]);
   });
 
-  it('lässt "Immer im Vordergrund" beim Verlassen so, wie es gemerkt ist (global)', async () => {
+  it('"Immer im Vordergrund" endet mit dem Mini-Modus', async () => {
     await enterMiniWindow({ alwaysOnTop: true });
     win.calls = [];
-    await exitMiniWindow({ alwaysOnTop: true });
-    expect(win.calls[0]).toBe('top:true');
-    expect(win.calls).not.toContain('top:false');
+    await exitMiniWindow();
+    expect(win.calls[0]).toBe('top:false');
+    expect(win.calls).not.toContain('top:true');
   });
 
   it('merkt sich Größe und Position des Mini-Fensters für das nächste Mal', async () => {
     await enterMiniWindow({ alwaysOnTop: false });
     win.size = { width: 400, height: 420 };
     win.pos = { x: 300, y: 200 };
-    await exitMiniWindow({ alwaysOnTop: false });
+    await exitMiniWindow();
     expect(loadMiniRect()).toEqual({ width: 400, height: 420, x: 300, y: 200 });
 
     win.calls = [];
@@ -177,7 +177,7 @@ describe('Fenstersteuerung (Mini-Modus)', () => {
     await enterMiniWindow({ alwaysOnTop: false });
     expect(win.calls[0]).toBe('unmaximize');
     win.calls = [];
-    await exitMiniWindow({ alwaysOnTop: false });
+    await exitMiniWindow();
     expect(win.calls[win.calls.length - 1]).toBe('maximize');
   });
 
@@ -185,12 +185,12 @@ describe('Fenstersteuerung (Mini-Modus)', () => {
     await enterMiniWindow({ alwaysOnTop: false });
     await enterMiniWindow({ alwaysOnTop: false });
     win.calls = [];
-    await exitMiniWindow({ alwaysOnTop: false });
+    await exitMiniWindow();
     expect(win.calls).toContain('size:1200x800');
   });
 
   it('zentriert beim Zurückschalten, wenn keine Vollansicht gemerkt ist', async () => {
-    await exitMiniWindow({ alwaysOnTop: false });
+    await exitMiniWindow();
     expect(win.calls).toContain('size:1280x820');
     expect(win.calls).toContain('center');
   });

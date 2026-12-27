@@ -84,6 +84,12 @@ export function createAudioBridge(
       return;
     }
     loading = false;
+    if (adapter.playsExternally) {
+      // Der Titel läuft jetzt in einer anderen App. Coda hält an; erneutes Abspielen öffnet ihn dort wieder.
+      loaded = null;
+      store.getState().pause();
+      return;
+    }
     // Position beibehalten (Quellenwechsel, Fortsetzen nach Neustart); bei neuem Track ist sie 0.
     const current = store.getState();
     adapter.seek(current.progressSec);

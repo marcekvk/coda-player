@@ -1,7 +1,7 @@
 import { useT } from '../i18n/react';
 import { useCodaStore } from '../store/useCodaStore';
 import type { SourceFilter } from '../types/music';
-import { sourceLabel } from '../utils/formatters';
+import { sourceFilterLabel } from '../utils/formatters';
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coda-accentText';
 
@@ -16,7 +16,7 @@ export function SourceFilterEmpty({ filter, className = 'mt-10' }: { filter: Exc
   return (
     <div data-testid="source-filter-empty" className={`flex flex-col items-center gap-3 text-center ${className}`}>
       <p role="status" className="text-sm text-coda-textMuted">
-        {t('tracks.filteredEmpty', { source: sourceLabel(filter) })}
+        {t('tracks.filteredEmpty', { source: sourceFilterLabel(filter) })}
       </p>
       <button
         type="button"
@@ -35,7 +35,7 @@ export function SourceFilterNotice({ filter, className = 'mt-3' }: { filter: Exc
   const setSourceFilter = useResetFilter();
   return (
     <p data-testid="source-filter-notice" className={`flex flex-wrap items-center gap-x-1.5 text-xs text-coda-textMuted ${className}`}>
-      <span>{t('tracks.filteredNotice', { source: sourceLabel(filter) })}</span>
+      <span>{t('tracks.filteredNotice', { source: sourceFilterLabel(filter) })}</span>
       <button
         type="button"
         onClick={() => setSourceFilter('all')}

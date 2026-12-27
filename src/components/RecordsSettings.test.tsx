@@ -84,7 +84,7 @@ describe('Plattensammlung in Quellen & Sync: Sichtbarkeit', () => {
 describe('Vorlage und Export', () => {
   beforeEach(() => useProfileStore.getState().setRecordsEnabled(true));
 
-  it('Vorlage herunterladen: CSV mit BOM, Kopfzeile und zwei Beispielzeilen', () => {
+  it('Vorlage herunterladen: CSV mit BOM, Kopfzeile und zwei Beispielzeilen', async () => {
     render(<RecordsSettings />);
     fireEvent.click(screen.getByRole('button', { name: 'Vorlage herunterladen' }));
     expect(downloads).toHaveBeenCalledTimes(1);
@@ -93,10 +93,10 @@ describe('Vorlage und Export', () => {
     expect(mime).toContain('text/csv');
     expect(text.startsWith(CSV_BOM)).toBe(true);
     expect(text.trimEnd().split('\r\n')).toHaveLength(3);
-    expect(screen.getByText(/Vorlage gespeichert/)).toBeTruthy();
+    expect(await screen.findByText(/Vorlage gespeichert/)).toBeTruthy();
   });
 
-  it('Exportieren: alle Einträge im Format der Vorlage; ohne Einträge gesperrt', () => {
+  it('Exportieren: alle Einträge im Format der Vorlage; ohne Einträge gesperrt', async () => {
     const { unmount } = render(<RecordsSettings />);
     expect((screen.getByRole('button', { name: 'Exportieren' }) as HTMLButtonElement).disabled).toBe(true);
     unmount();
@@ -107,7 +107,7 @@ describe('Vorlage und Export', () => {
     expect(text.split('\r\n')[0]).toBe(`${CSV_BOM}LP-Nr;Künstler;Album;Jahr;Label;Format;Größe;RPM;LP's;Genre;Stil;Notiz`);
     expect(text).toContain("'=EVIL;Album 1;1999;;Vinyl;");
     expect(text).toContain('Künstler 2;Album 2;;;CD;');
-    expect(screen.getByText(/Exportiert: .*\(2\)/)).toBeTruthy();
+    expect(await screen.findByText(/Exportiert: .*\(2\)/)).toBeTruthy();
     // Der Export lässt sich wieder einlesen.
     expect(parseRecordsCsv(text).ok).toBe(true);
   });

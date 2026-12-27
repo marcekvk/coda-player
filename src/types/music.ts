@@ -1,5 +1,6 @@
-export type CodaSource = 'local' | 'spotify' | 'apple';
-export type SourceFilter = 'all' | CodaSource;
+export type CodaSource = 'local' | 'spotify' | 'tidal' | 'apple';
+/** `only:x`: Titel, die es ausschließlich bei dieser Quelle gibt. */
+export type SourceFilter = 'all' | CodaSource | `only:${CodaSource}`;
 
 /** Felder, die der Nutzer in Coda bearbeiten kann; bearbeitete Felder überstehen Sync und Tag-Neueinlesen. */
 export type EditableTrackField =
@@ -31,6 +32,8 @@ export interface CodaTrack {
   activeSource: CodaSource;
   /** Quellspezifische Track-IDs, z. B. die Spotify-Track-ID für die Wiedergabe. */
   sourceIds?: Partial<Record<CodaSource, string>>;
+  /** Album-ID bei Tidal, damit sich das ganze Album dort öffnen lässt; fällt mit der Quelle Tidal weg. */
+  tidalAlbumId?: string;
   /** Vom Nutzer in Coda geänderte Felder; Quellen (Spotify-Sync, Tags) überschreiben sie nicht. */
   editedFields?: EditableTrackField[];
   addedAt: string; // ISO-8601
@@ -66,6 +69,8 @@ export interface PlaylistOrigin {
   /** Playlist-ID bei der Quelle. */
   externalId: string;
   lastSyncedAt: string; // ISO-8601
+  /** Beim Dienst nicht mehr gefunden, seit (ISO-8601). Die Playlist bleibt in Coda; taucht sie wieder auf, entfällt das Feld. */
+  missingSince?: string;
 }
 
 /**
@@ -85,6 +90,8 @@ export interface CodaPlaylist {
   name: string;
   description?: string;
   trackIds: string[];
+  /** Titel aus `trackIds`, die beim letzten Sync nicht (mehr) in der Playlist des Dienstes standen; Coda behält sie. */
+  goneTrackIds?: string[];
   createdAt: string; // ISO-8601
   /** Nur bei gespiegelten Playlists gesetzt; eigene Coda-Playlists haben keine Herkunft. */
   origin?: PlaylistOrigin;

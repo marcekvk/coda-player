@@ -1,9 +1,9 @@
-//! Spotify-Anmeldung über den Systembrowser mit lokalem Loopback-Listener (RFC 8252).
+//! Anmeldung bei Spotify und Tidal über den Systembrowser mit lokalem Loopback-Listener (RFC 8252).
 //!
 //! Spotify erlaubt für HTTP-Redirects nur Loopback-IP-Literale; die Herkunft der App
 //! (`tauri://localhost`) ist deshalb nicht verwendbar. Der Befehl bindet `127.0.0.1:5174`, öffnet
 //! die Authorize-URL im Standardbrowser und wartet auf genau einen Aufruf von `/callback` mit dem
-//! erwarteten `state`. Der Token-Austausch (PKCE) bleibt im Frontend (`src/spotify/auth.ts`).
+//! erwarteten `state`. Der Token-Austausch (PKCE) bleibt im Frontend (`src/spotify/auth.ts`, `src/tidal/auth.ts`).
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
@@ -15,10 +15,14 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 /// Fester Port; muss mit `OAUTH_CALLBACK_PORT` in `src/spotify/config.ts` übereinstimmen und
-/// als Redirect-URI `http://127.0.0.1:5174/callback` im Spotify-Dashboard eingetragen sein.
+/// als Redirect-URI `http://127.0.0.1:5174/callback` im Spotify-Dashboard bzw. Tidal-Portal eingetragen sein.
 pub const CALLBACK_PORT: u16 = 5174;
 const CALLBACK_PATH: &str = "/callback";
-const AUTHORIZE_PREFIX: &str = "https://accounts.spotify.com/authorize?";
+/// Nur diese Anmeldeseiten darf das Frontend öffnen lassen.
+const AUTHORIZE_PREFIXES: [&str; 2] = [
+    "https://accounts.spotify.com/authorize?",
+    "https://login.tidal.com/authorize?",
+];
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
 const BIND_RETRY_WINDOW: Duration = Duration::from_secs(2);
@@ -45,7 +49,7 @@ pub async fn oauth_login(
     auth_url: String,
     expected_state: String,
 ) -> Result<String, String> {
-    if !auth_url.starts_with(AUTHORIZE_PREFIX) {
+    if !is_authorize_url(&auth_url) {
         return Err("invalid_url".into());
     }
     if expected_state.is_empty() {
@@ -162,6 +166,10 @@ fn handle_connection(mut stream: TcpStream, expected_state: &str) -> Option<Stri
     }
 }
 
+fn is_authorize_url(url: &str) -> bool {
+    AUTHORIZE_PREFIXES.iter().any(|prefix| url.starts_with(prefix))
+}
+
 fn contains_header_end(buffer: &[u8]) -> bool {
     buffer.windows(4).any(|window| window == b"\r\n\r\n")
 }
@@ -221,6 +229,14 @@ Cache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn accepts_only_known_login_pages() {
+        assert!(super::is_authorize_url("https://accounts.spotify.com/authorize?client_id=x"));
+        assert!(super::is_authorize_url("https://login.tidal.com/authorize?client_id=x"));
+        assert!(!super::is_authorize_url("https://login.tidal.com.evil.example/authorize?x=1"));
+        assert!(!super::is_authorize_url("http://login.tidal.com/authorize?x=1"));
+    }
 
     #[test]
     fn parses_callback_target() {

@@ -16,7 +16,7 @@ export function anchorOf(element: Element | null | undefined): ShareAnchor {
   return { x: rect?.left ?? 0, y: rect?.top ?? 0, width: rect?.width ?? 1, height: rect?.height ?? 1 };
 }
 
-async function copyToClipboard(text: string): Promise<boolean> {
+export async function copyToClipboard(text: string): Promise<boolean> {
   try {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);

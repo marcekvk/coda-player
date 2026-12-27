@@ -1,12 +1,14 @@
 import { memo } from 'react';
 import type { DragEvent, MouseEvent, ReactNode } from 'react';
-import { Pause, Play } from 'lucide-react';
+import { Pause } from 'lucide-react';
 import { useT } from '../i18n/react';
 import type { CodaSource, CodaTrack } from '../types/music';
 import { albumKey } from '../utils/albums';
 import { formatDuration, sourceLabel } from '../utils/formatters';
 import { ArtistLink } from './ArtistLink';
 import { CoverImage } from './CoverImage';
+import { playsInCoda } from '../tidal/playable';
+import { PlayGlyph } from './TidalPlayback';
 import { TrackRowActions } from './TrackRowActions';
 import { Tooltip } from './Tooltip';
 
@@ -93,6 +95,7 @@ function TrackRowImpl({
   ariaRowIndex,
 }: TrackRowProps) {
   const t = useT();
+  const external = !playsInCoda(track);
   return (
     <tr
       draggable
@@ -127,7 +130,7 @@ function TrackRowImpl({
         <div className="relative h-10 w-10">
           <CoverImage src={track.coverUrl} alt="" className="h-10 w-10" seed={track.id} />
           <Tooltip
-            label={showPause ? t('tracks.pausing') : t('tracks.playing')}
+            label={external ? t('tidal.openInApp') : showPause ? t('tracks.pausing') : t('tracks.playing')}
             placement="bottom"
             align="start"
             className="absolute inset-0"
@@ -135,7 +138,7 @@ function TrackRowImpl({
             <button
               type="button"
               aria-label={t('tracks.playAria', {
-                action: showPause ? t('tracks.pausing') : t('tracks.playing'),
+                action: external ? t('tidal.openInApp') : showPause ? t('tracks.pausing') : t('tracks.playing'),
                 title: track.title,
                 artist: track.artist,
               })}
@@ -150,7 +153,7 @@ function TrackRowImpl({
               {showPause ? (
                 <Pause className="h-4 w-4" aria-hidden="true" />
               ) : (
-                <Play className="h-4 w-4" aria-hidden="true" />
+                <PlayGlyph track={track} className="h-4 w-4" />
               )}
             </button>
           </Tooltip>

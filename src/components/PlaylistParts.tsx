@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { Check, FolderInput, ImagePlus, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { Check, FileDown, FolderInput, ImagePlus, Pencil, RotateCcw, Trash2, ExternalLink } from 'lucide-react';
 import { checkCoverFile, deletePlaylistCover, resizeCoverImage, savePlaylistCover } from '../adapters/recordCovers';
 import { useT } from '../i18n/react';
 import { useCodaStore } from '../store/useCodaStore';
@@ -11,6 +11,8 @@ import { FormActions, FormDialog, INPUT_CLASS, LABEL_CLASS } from './CreateDialo
 import { CoverImage } from './CoverImage';
 import { PopupMenu } from './PopupMenu';
 import type { PopupMenuItem } from './PopupMenu';
+import { openInTidalWithNotice } from '../tidal/openInTidal';
+import type { TidalTarget } from '../tidal/openInTidal';
 import { originLabel } from './PlaylistOriginBadge';
 import { useBlobUrl } from './RecordCoverField';
 
@@ -39,12 +41,15 @@ export interface PlaylistMenuProps {
   onEdit: (options: { cover: boolean }) => void;
   onMove: () => void;
   onDelete: () => void;
+  onExport: () => void;
+  /** Gesetzt bei aus Tidal gespiegelten Playlists: "In Tidal öffnen". */
+  tidalTarget?: TidalTarget | null;
   buttonClassName: string;
   className?: string;
 }
 
 /** Drei-Punkte-Menü der Playlist: Bearbeiten, Cover ändern, In Ordner verschieben (nur mit Ordnern) und Löschen (mit Rückfrage durch den Aufrufer). */
-export function PlaylistMenu({ name, onEdit, onMove, onDelete, buttonClassName, className }: PlaylistMenuProps) {
+export function PlaylistMenu({ name, onEdit, onMove, onDelete, onExport, tidalTarget, buttonClassName, className }: PlaylistMenuProps) {
   const t = useT();
   const hasFolders = useCodaStore((s) => topLevelFolders(s.folders).length > 0);
   const items: PopupMenuItem[] = [
@@ -70,6 +75,22 @@ export function PlaylistMenu({ name, onEdit, onMove, onDelete, buttonClassName, 
           },
         ]
       : []),
+    ...(tidalTarget
+      ? [
+          {
+            id: 'tidal',
+            label: t('tidal.openInApp'),
+            icon: <ExternalLink className="h-4 w-4" aria-hidden="true" />,
+            onSelect: () => openInTidalWithNotice(tidalTarget),
+          },
+        ]
+      : []),
+    {
+      id: 'export',
+      label: t('playlistsCsv.export'),
+      icon: <FileDown className="h-4 w-4" aria-hidden="true" />,
+      onSelect: onExport,
+    },
     {
       id: 'delete',
       label: t('common.delete'),

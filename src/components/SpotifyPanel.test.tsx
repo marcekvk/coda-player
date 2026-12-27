@@ -150,6 +150,8 @@ function setFailures(failures: { name: string; message: string }[]): void {
         updated: 0,
         failed: failures.length,
         skippedTracks: 0,
+        keptTracks: 0,
+        missingPlaylists: 0,
         failures: failures.map((f, i) => ({ externalId: `x${i}`, ...f })),
       },
     }),

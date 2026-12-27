@@ -44,6 +44,7 @@ import { useApplyTheme } from './theme/useTheme';
 import { useT } from './i18n/react';
 import { isTauri } from './platform/isTauri';
 import { useSpotifyStore } from './spotify/useSpotifyStore';
+import { useTidalStore } from './tidal/useTidalStore';
 import { visibleFolderId } from './utils/playlistFolders';
 import { applyFilterForArtist } from './store/openTargetFilter';
 import { useCodaStore } from './store/useCodaStore';
@@ -96,7 +97,6 @@ export default function App() {
   const [importPaths, setImportPaths] = useState<string[] | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mini = useMiniMode((s) => s.mini);
-  const applyAlwaysOnTop = useMiniMode((s) => s.applyAlwaysOnTop);
   const albumDetail = useAlbumDetail();
   const artistRequest = useNavStore((s) => s.artistRequest);
   const recordRequest = useNavStore((s) => s.recordRequest);
@@ -169,11 +169,6 @@ export default function App() {
     }
   };
 
-  // "Immer im Vordergrund" gilt global: die gemerkte Einstellung beim Start am Fenster anwenden.
-  useEffect(() => {
-    void applyAlwaysOnTop();
-  }, [applyAlwaysOnTop]);
-
   // Rückkehr von der Spotify-Anmeldung (?code=…): Token einlösen und das Profil (Quellen & Sync) zeigen.
   useEffect(() => {
     void useSpotifyStore
@@ -182,6 +177,15 @@ export default function App() {
       .then((handled) => {
         if (handled) {
           setSettingsPane('source-spotify');
+        }
+      });
+    // Rückkehr von Tidal (eigener Pfad /tidal-callback im Web; in der App läuft sie über den Loopback-Listener).
+    void useTidalStore
+      .getState()
+      .completeLogin()
+      .then((handled) => {
+        if (handled) {
+          setSettingsPane('source-tidal');
         }
       });
   }, []);

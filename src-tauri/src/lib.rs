@@ -1,7 +1,9 @@
 mod app_icon;
+mod external;
 mod local;
 mod menu;
 mod oauth;
+mod save;
 mod share;
 
 use tauri::{Emitter, Manager};
@@ -47,6 +49,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             oauth::oauth_login,
+            external::open_in_tidal,
             local::local_pick_folder,
             local::local_forget_root,
             local::local_list_roots,
@@ -56,6 +59,7 @@ pub fn run() {
             local::local_reveal,
             local::local_pick_audio_files,
             local::local_import_files,
+            save::save_text_file,
             share::share_text,
             app_icon::set_app_icon,
         ])

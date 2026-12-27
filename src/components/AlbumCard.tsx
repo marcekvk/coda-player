@@ -1,11 +1,12 @@
 import type { MouseEvent } from 'react';
-import { Disc, FolderSearch, Home as HomeIcon, MoreHorizontal } from 'lucide-react';
+import { Disc, ExternalLink, FolderSearch, Home as HomeIcon, MoreHorizontal } from 'lucide-react';
 import { useVinylRecord } from '../hooks/useVinylRecord';
 import { useT } from '../i18n/react';
 import { canRevealInFinder, revealInFinder } from '../localSources/revealInFinder';
 import type { TFunction } from '../i18n/react';
 import { useCodaStore } from '../store/useCodaStore';
 import { useNavStore } from '../store/useNavStore';
+import { openInTidalWithNotice, tidalAlbumTarget } from '../tidal/openInTidal';
 import type { AlbumGroup } from '../utils/albums';
 import { CoverImage } from './CoverImage';
 import { PopupMenu } from './PopupMenu';
@@ -47,6 +48,7 @@ function AlbumMenu({ group, extraItems }: { group: AlbumGroup; extraItems: reado
   const openRecord = useNavStore((s) => s.openRecord);
   // Der erste lokale Titel mit Pfad zeigt im Finder den Ordner des Albums (nur macOS-App).
   const revealTrack = group.tracks.find((track) => canRevealInFinder(track));
+  const tidalTarget = group.isNoAlbum ? null : tidalAlbumTarget(group.tracks);
   // "Zum Eintrag": die Platte zum Album (Vinyl, Single, EP) bzw. die Platte, aus der das Album allein besteht ("Nur Platte").
   const vinylRecord = useVinylRecord(group);
   const recordId = group.recordOnly ? group.recordId : vinylRecord?.id;
@@ -72,6 +74,16 @@ function AlbumMenu({ group, extraItems }: { group: AlbumGroup; extraItems: reado
             label: t('albums.reveal'),
             icon: <FolderSearch className="h-4 w-4" aria-hidden="true" />,
             onSelect: () => void revealInFinder(revealTrack.localPath ?? ''),
+          },
+        ]
+      : []),
+    ...(tidalTarget
+      ? [
+          {
+            id: 'tidal',
+            label: t('tidal.openInApp'),
+            icon: <ExternalLink className="h-4 w-4" aria-hidden="true" />,
+            onSelect: () => openInTidalWithNotice(tidalTarget),
           },
         ]
       : []),

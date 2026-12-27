@@ -15,7 +15,7 @@ const INPUT_CLASS =
 const LABEL_CLASS = 'mb-1 block text-sm text-coda-textMuted';
 const ERROR_CLASS = 'mt-1 text-xs text-coda-danger';
 
-const SOURCE_OPTIONS: CodaSource[] = ['local', 'spotify', 'apple'];
+const SOURCE_OPTIONS: CodaSource[] = ['local', 'spotify', 'tidal', 'apple'];
 
 interface FormState {
   title: string;

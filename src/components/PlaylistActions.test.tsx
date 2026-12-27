@@ -99,6 +99,7 @@ describe('Playlist-Detail wie ein Album bedienen', () => {
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent?.trim())).toEqual([
       'Playlist bearbeiten',
       'Cover ändern',
+      'Als CSV exportieren',
       'Löschen',
     ]);
   });

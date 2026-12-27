@@ -15,15 +15,14 @@ function loadAlwaysOnTop(): boolean {
 interface MiniModeState {
   /** Das Fenster ist gerade im Mini-Modus (nur in der App möglich). */
   mini: boolean;
+  /** Der Mini-Player bleibt über anderen Fenstern. Gilt nur im Mini-Modus; die Vollansicht ist immer ein normales Fenster. */
   alwaysOnTop: boolean;
   /** Ein Fensterwechsel läuft; weitere Umschaltungen werden ignoriert. */
   busy: boolean;
   enter: () => Promise<void>;
   exit: () => Promise<void>;
-  /** Schaltet "Immer im Vordergrund" um. Gilt global: in der Vollansicht wie im Mini-Modus. */
+  /** Schaltet "Immer im Vordergrund" für den Mini-Player um; die Wahl bleibt gemerkt. */
   toggleAlwaysOnTop: () => Promise<void>;
-  /** Wendet die gemerkte Einstellung am Fenster an (beim Start der App). */
-  applyAlwaysOnTop: () => Promise<void>;
 }
 
 export const useMiniMode = create<MiniModeState>()((set, get) => ({
@@ -53,7 +52,7 @@ export const useMiniMode = create<MiniModeState>()((set, get) => ({
     }
     set({ busy: true });
     try {
-      await exitMiniWindow({ alwaysOnTop: get().alwaysOnTop });
+      await exitMiniWindow();
     } catch (error) {
       console.warn('[Coda] Fenstergröße konnte nicht wiederhergestellt werden:', error);
     } finally {
@@ -70,21 +69,13 @@ export const useMiniMode = create<MiniModeState>()((set, get) => ({
     } catch {
       // nur Komfort
     }
+    if (!get().mini) {
+      return;
+    }
     try {
       await setWindowAlwaysOnTop(next);
     } catch (error) {
       console.warn('[Coda] "Immer im Vordergrund" konnte nicht gesetzt werden:', error);
-    }
-  },
-
-  applyAlwaysOnTop: async () => {
-    if (!isTauri()) {
-      return;
-    }
-    try {
-      await setWindowAlwaysOnTop(get().alwaysOnTop);
-    } catch (error) {
-      console.warn('[Coda] "Immer im Vordergrund" konnte nicht angewendet werden:', error);
     }
   },
 }));

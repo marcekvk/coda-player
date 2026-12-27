@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { useSpotifyStore } from '../spotify/useSpotifyStore';
+import { useTidalStore } from '../tidal/useTidalStore';
 import { useCodaStore } from '../store/useCodaStore';
 import type { SourceFilter } from '../types/music';
 import { availableSourceFilters, resolveSourceFilter } from '../utils/sourceFilters';
@@ -14,10 +15,11 @@ export function useSourceFilter(): { available: SourceFilter[]; effective: Sourc
   const selected = useCodaStore((s) => s.sourceFilter);
   const setSourceFilter = useCodaStore((s) => s.setSourceFilter);
   const spotifyConnected = useSpotifyStore((s) => s.connected);
+  const tidalConnected = useTidalStore((s) => s.connected);
 
   const available = useMemo(
-    () => availableSourceFilters(tracks, { spotify: spotifyConnected }),
-    [tracks, spotifyConnected],
+    () => availableSourceFilters(tracks, { spotify: spotifyConnected, tidal: tidalConnected }),
+    [tracks, spotifyConnected, tidalConnected],
   );
   const effective = resolveSourceFilter(selected, available);
 

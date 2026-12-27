@@ -51,3 +51,6 @@ export function isLocalhostOrigin(): boolean {
 export function suggestedRedirectUri(): string {
   return getRedirectUri().replace('//localhost', '//127.0.0.1');
 }
+
+/** Hier legen Nutzer ihre eigene Spotify-App an. */
+export const SPOTIFY_PORTAL_URL = 'https://developer.spotify.com/dashboard';

@@ -480,3 +480,36 @@ describe('Verlauf, X und Escape wie beim Album', () => {
     expect(nav().album).toMatchObject({ playlistId: id });
   });
 });
+
+describe('Was beim Dienst verschwindet, bleibt sichtbar gekennzeichnet', () => {
+  const mirror = (patch: object) =>
+    act(() =>
+      useCodaStore.setState({
+        playlists: [
+          {
+            ...playlist(id),
+            trackIds: ['t1', 't2'],
+            origin: { source: 'tidal', externalId: 'x', lastSyncedAt: '2026-12-20T10:00:00.000Z' },
+            ...patch,
+          },
+        ],
+      }),
+    );
+
+  it('nur fehlende Titel tragen „Nur in Coda“', () => {
+    mirror({ goneTrackIds: ['t2'] });
+    open();
+    flip();
+    const rows = back().getAllByTestId('album-row');
+    expect(rows.map((row) => within(row).queryByText('Nur in Coda') !== null)).toEqual([false, true]);
+    expect(screen.queryByTestId('playlist-missing')).toBeNull();
+  });
+
+  it('eine beim Dienst fehlende Playlist zeigt den Hinweis mit Datum', () => {
+    mirror({
+      origin: { source: 'tidal', externalId: 'x', lastSyncedAt: '2026-12-20T10:00:00.000Z', missingSince: '2026-12-24T10:00:00.000Z' },
+    });
+    open();
+    expect(front().getByTestId('playlist-missing').textContent).toMatch(/Nicht mehr in deinem Konto bei Tidal \(bemerkt am .*24.*\)/);
+  });
+});

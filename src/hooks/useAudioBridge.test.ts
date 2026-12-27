@@ -34,6 +34,20 @@ describe('createAudioBridge', () => {
     expect(state().progressSec).toBeLessThanOrEqual(2);
   });
 
+  it('pausiert nach dem Öffnen in einer fremden App und öffnet beim nächsten Play erneut', async () => {
+    Object.assign(adapter, { playsExternally: true });
+    const play = vi.spyOn(adapter, 'play');
+    state().play(a, ['a', 'b']);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(state().isPlaying).toBe(false);
+    expect(state().currentTrack?.id).toBe('a');
+    expect(play).toHaveBeenCalledTimes(1);
+    state().togglePlay();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(state().isPlaying).toBe(false);
+  });
+
   it('pausiert und setzt den Adapter fort', async () => {
     state().play(a, ['a', 'b']);
     await vi.advanceTimersByTimeAsync(500);

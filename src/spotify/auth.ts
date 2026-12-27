@@ -9,6 +9,7 @@ import {
 } from './config';
 import { getActiveClientId } from './clientId';
 import { codeChallengeFromVerifier, generateCodeVerifier, generateState } from './pkce';
+import { TIDAL_WEB_CALLBACK_PATH } from '../tidal/config';
 
 export const AUTH_STORAGE_KEY = 'coda-spotify-auth';
 export const PKCE_STORAGE_KEY = 'coda-spotify-pkce';
@@ -267,6 +268,10 @@ export function resetCallbackState(): void {
 export function handleRedirectCallback(fetchFn: FetchFn = fetch): Promise<CallbackResult | null> {
   if (callbackPromise) {
     return callbackPromise;
+  }
+  // Die Rückkehr von Tidal (eigener Pfad, ebenfalls `?code=`) gehört nicht hierher.
+  if (window.location.pathname === TIDAL_WEB_CALLBACK_PATH) {
+    return Promise.resolve(null);
   }
   const params = new URLSearchParams(window.location.search);
   const code = params.get('code');

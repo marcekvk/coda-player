@@ -1,9 +1,19 @@
 import { t } from '../i18n';
-import type { CodaSource } from '../types/music';
+import type { CodaSource, SourceFilter } from '../types/music';
+import { filterSource } from './sourceFilters';
 
 /** Anzeigename der Quelle in der aktiven Sprache; Markennamen bleiben unverändert. */
 export function sourceLabel(source: CodaSource): string {
   return t(`source.${source}`);
+}
+
+/** Anzeigename eines Quellen-Filters: "Alle", "Tidal" oder "Nur bei Tidal". */
+export function sourceFilterLabel(filter: SourceFilter): string {
+  const source = filterSource(filter);
+  if (source === null) {
+    return t('tracks.filterAll');
+  }
+  return source === filter ? sourceLabel(source) : t(source === 'local' ? 'tracks.filterOnlyLocal' : 'tracks.filterOnly', { source: sourceLabel(source) });
 }
 
 /** Sekunden als "m:ss" bzw. ab einer Stunde als "h:mm:ss". Ungültige Werte ergeben "0:00". */

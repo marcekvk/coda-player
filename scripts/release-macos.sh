@@ -46,14 +46,14 @@ fi
 if [[ -z "$source_app" ]]; then
   # Rust schreibt Quellpfade (für Panic-Meldungen) ins Binary; ohne Ersetzung stünde dort der Benutzername dieses Rechners.
   export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=/build"
-  # Veröffentlichte Versionen enthalten keine Spotify-Client-ID: Jeder Nutzer trägt die seiner eigenen App ein.
+  # Veröffentlichte Versionen enthalten keine Client-IDs für Spotify und Tidal: Jeder Nutzer trägt die seiner eigenen App ein.
   # Der leere Wert hat Vorrang vor .env.
-  export VITE_SPOTIFY_CLIENT_ID=""
+  export VITE_SPOTIFY_CLIENT_ID="" VITE_TIDAL_CLIENT_ID=""
   npm run tauri build -- --target "$target" --bundles app
   # Geprüft wird dist/, weil Tauri die Dateien im Binary komprimiert.
-  ids=$(cat .env .env.* 2>/dev/null | sed -nE 's/^[[:space:]]*VITE_SPOTIFY_CLIENT_ID[[:space:]]*=[^0-9a-fA-F]*([0-9a-fA-F]{32}).*/\1/p' || true)
+  ids=$(cat .env .env.* 2>/dev/null | sed -nE 's/^[[:space:]]*VITE_(SPOTIFY|TIDAL)_CLIENT_ID[[:space:]]*=[^A-Za-z0-9_-]*([A-Za-z0-9_-]{8,64}).*/\2/p' || true)
   for id in $ids; do
-    ! grep -rqF "$id" dist || fail "Die Oberfläche enthält die Spotify-Client-ID aus .env."
+    ! grep -rqF -- "$id" dist || fail "Die Oberfläche enthält eine Client-ID aus .env."
   done
   source_app="src-tauri/target/$target/release/bundle/macos/Coda.app"
 fi

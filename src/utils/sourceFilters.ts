@@ -1,37 +1,57 @@
 import type { CodaSource, SourceFilter } from '../types/music';
 
-const SOURCE_ORDER: CodaSource[] = ['local', 'spotify', 'apple'];
+const SOURCE_ORDER: CodaSource[] = ['local', 'spotify', 'tidal', 'apple'];
 
 /** Welche Quellen verbunden sind (Lokal braucht keine Verbindung, nur Titel). Fehlend = nicht verbunden. */
 export type ConnectedSources = Partial<Record<CodaSource, boolean>>;
 
+/** Die Quelle eines Filters (`only:tidal` → `tidal`); `null` bei "Alle". */
+export function filterSource(filter: SourceFilter): CodaSource | null {
+  return filter === 'all' ? null : ((filter.startsWith('only:') ? filter.slice(5) : filter) as CodaSource);
+}
+
+/** Der Filter "nur bei dieser Quelle". */
+export const onlyFilter = (source: CodaSource): SourceFilter => `only:${source}`;
+
+/** Ob ein Titel mit diesen Quellen zum Filter passt. */
+export function matchesSourceFilter(sources: readonly CodaSource[], filter: SourceFilter): boolean {
+  const source = filterSource(filter);
+  return source === null || (sources.includes(source) && (source === filter || sources.length === 1));
+}
+
 /**
- * Quellen-Filter, die ein Chip bekommt: "Alle" immer; "Lokal" nur mit mindestens einem lokalen Titel;
- * "Spotify" und "Apple Music" mit mindestens einem Titel dieser Quelle oder wenn die Quelle verbunden ist.
- * Die Reihenfolge ist fest: Alle, Lokal, Spotify, Apple Music.
+ * Angebotene Quellen-Filter: "Alle" immer; "Lokal" nur mit mindestens einem lokalen Titel; die Dienste mit mindestens
+ * einem Titel oder wenn sie verbunden sind. Die Reihenfolge ist fest. `only:x` kommt dazu, wenn sich das Ergebnis von `x`
+ * unterscheidet, also mindestens ein Titel dieser Quelle auch bei einer anderen liegt.
  */
 export function availableSourceFilters(
   tracks: ReadonlyArray<{ sources: readonly CodaSource[] }>,
   connected: ConnectedSources = {},
 ): SourceFilter[] {
   const present = new Set<CodaSource>();
-  for (const track of tracks) {
-    for (const source of track.sources) {
+  const shared = new Set<CodaSource>();
+  for (const { sources } of tracks) {
+    for (const source of sources) {
       present.add(source);
+      if (sources.length > 1) {
+        shared.add(source);
+      }
     }
-    if (present.size === SOURCE_ORDER.length) {
+    if (shared.size === SOURCE_ORDER.length) {
       break;
     }
   }
   return [
     'all',
     ...SOURCE_ORDER.filter((source) => present.has(source) || (source !== 'local' && connected[source] === true)),
+    ...SOURCE_ORDER.filter((source) => shared.has(source)).map(onlyFilter),
   ];
 }
 
-/** Der gewählte Filter, sofern er angeboten wird, sonst "Alle". */
+/** Der gewählte Filter, sofern er angeboten wird; statt `only:x` sonst `x`, zuletzt "Alle". */
 export function resolveSourceFilter(selected: SourceFilter, available: readonly SourceFilter[]): SourceFilter {
-  return available.includes(selected) ? selected : 'all';
+  const source = filterSource(selected);
+  return [selected, ...(source ? [source] : [])].find((filter) => available.includes(filter)) ?? 'all';
 }
 
 /**
@@ -43,7 +63,7 @@ export function filterTracksBySource<T extends { sources: readonly CodaSource[] 
   tracks: T[],
   filter: SourceFilter,
 ): T[] {
-  return filter === 'all' ? tracks : tracks.filter((track) => track.sources.includes(filter));
+  return filter === 'all' ? tracks : tracks.filter((track) => matchesSourceFilter(track.sources, filter));
 }
 
 /**
@@ -58,5 +78,5 @@ export function resolveFilterForTarget(
   if (filter === 'all') {
     return 'all';
   }
-  return trackSources.some((sources) => sources.includes(filter)) ? filter : 'all';
+  return trackSources.some((sources) => matchesSourceFilter(sources, filter)) ? filter : 'all';
 }

@@ -57,16 +57,23 @@ describe('mergeMirroredTrackIds', () => {
     makeTrack('loc', { sources: ['local'] }),
   ];
 
-  it('nimmt die Quellreihenfolge ohne Doppelte, entfernt Quelltitel und behält lokale am Ende', () => {
-    expect(mergeMirroredTrackIds(['loc', 's1', 'both', 's2'], ['s2', 's2', 's3'], tracks, 'spotify')).toEqual([
-      's2',
-      's3',
-      'loc',
-    ]);
+  it('nimmt die Quellreihenfolge ohne Doppelte, behält fehlende Quelltitel und lokale am Ende', () => {
+    expect(mergeMirroredTrackIds(['loc', 's1', 'both', 's2'], ['s2', 's2', 's3'], tracks, 'spotify')).toEqual({
+      trackIds: ['s1', 'both', 's2', 's3', 'loc'],
+      goneTrackIds: ['s1', 'both'],
+    });
+  });
+
+  it('lässt fehlende Titel hinter ihrem bisherigen Vorgänger stehen, auch über mehrere Syncs', () => {
+    const list = ['a', 'b', 'c', 'd'].map((id) => makeTrack(id, { sources: ['spotify'] }));
+    const first = mergeMirroredTrackIds(['a', 'b', 'c', 'd'], ['a', 'd'], list, 'spotify');
+    expect(first).toEqual({ trackIds: ['a', 'b', 'c', 'd'], goneTrackIds: ['b', 'c'] });
+    const second = mergeMirroredTrackIds(first.trackIds, ['d', 'a', 'c'], list, 'spotify');
+    expect(second).toEqual({ trackIds: ['d', 'a', 'b', 'c'], goneTrackIds: ['b'] });
   });
 
   it('ignoriert unbekannte IDs der alten Liste', () => {
-    expect(mergeMirroredTrackIds(['weg'], ['s1'], tracks, 'spotify')).toEqual(['s1']);
+    expect(mergeMirroredTrackIds(['weg'], ['s1'], tracks, 'spotify')).toEqual({ trackIds: ['s1'], goneTrackIds: [] });
   });
 });
 
@@ -111,11 +118,33 @@ describe('syncPlaylists', () => {
     expect(state().tracks).toHaveLength(3);
   });
 
-  it('entfernt in der Quelle gelöschte Titel aus der Playlist, nicht aus der Bibliothek, und übernimmt neue Reihenfolge', async () => {
+  it('behält in der Quelle gelöschte Titel gekennzeichnet in der Playlist und übernimmt neue Reihenfolge', async () => {
     await syncPlaylists(fakeProvider([meta('p1')], { p1: ids('a', 'b', 'c') }));
-    await syncPlaylists(fakeProvider([meta('p1')], { p1: ids('c', 'a') }));
-    expect(sourceIdsOf(state().playlists[0].id)).toEqual(['c', 'a']);
+    const summary = await syncPlaylists(fakeProvider([meta('p1')], { p1: ids('c', 'a') }));
+    expect(sourceIdsOf(state().playlists[0].id)).toEqual(['c', 'a', 'b']);
+    expect(state().playlists[0].goneTrackIds).toHaveLength(1);
+    expect(summary.keptTracks).toBe(1);
+    // Beim nächsten Sync ist nichts neu; taucht der Titel wieder auf, entfällt die Kennzeichnung.
+    expect((await syncPlaylists(fakeProvider([meta('p1')], { p1: ids('c', 'a') }))).keptTracks).toBe(0);
+    await syncPlaylists(fakeProvider([meta('p1')], { p1: ids('a', 'b', 'c') }));
+    expect(sourceIdsOf(state().playlists[0].id)).toEqual(['a', 'b', 'c']);
+    expect(state().playlists[0]).not.toHaveProperty('goneTrackIds');
     expect(state().tracks.map((t) => t.sourceIds?.spotify).sort()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('kennzeichnet nicht mehr gelistete Playlists nur für diese Quelle und hebt das wieder auf', async () => {
+    state().upsertMirroredPlaylist({ source: 'apple', externalId: 'x', name: 'Apple', trackIds: [] });
+    await syncPlaylists(fakeProvider([meta('p1'), meta('p2')], { p1: ids('a'), p2: ids('b') }));
+    const only = fakeProvider([meta('p1')], { p1: ids('a') });
+    const at = '2026-12-02T10:00:00.000Z';
+    expect((await syncPlaylists(only, { now: () => new Date(at) })).missingPlaylists).toBe(1);
+    const missing = () => state().playlists.map((p) => [p.origin?.externalId, p.origin?.missingSince]);
+    expect(missing()).toEqual(expect.arrayContaining([['x', undefined], ['p1', undefined], ['p2', at]]));
+    expect(state().playlists.find((p) => p.origin?.externalId === 'p2')?.trackIds).toHaveLength(1);
+    expect((await syncPlaylists(only)).missingPlaylists).toBe(0); // schon bekannt, Datum bleibt
+    expect(missing()).toEqual(expect.arrayContaining([['p2', at]]));
+    await syncPlaylists(fakeProvider([meta('p1'), meta('p2')], { p1: ids('a'), p2: ids('b') }));
+    expect(missing().every(([, since]) => since === undefined)).toBe(true);
   });
 
   it('lässt lokale Titel in der gespiegelten Playlist und lokale Dateien in der Bibliothek unberührt', async () => {
@@ -124,8 +153,8 @@ describe('syncPlaylists', () => {
     const playlistId = state().playlists[0].id;
     state().addTrackToPlaylist(playlistId, 'loc');
     await syncPlaylists(fakeProvider([meta('p1')], { p1: ids('b') }));
-    expect(state().playlists[0].trackIds).toHaveLength(2);
-    expect(sourceIdsOf(playlistId)).toEqual(['b', 'Titel loc']);
+    expect(state().playlists[0].trackIds).toHaveLength(3);
+    expect(sourceIdsOf(playlistId)).toEqual(['a', 'b', 'Titel loc']);
     expect(state().tracks.find((t) => t.id === 'loc')).toMatchObject({ sources: ['local'] });
   });
 
@@ -201,10 +230,11 @@ describe('syncPlaylists', () => {
     expect(sourceIdsOf(state().playlists[0].id)).toEqual(['a', 'b']);
   });
 
-  it('spiegelt eine leere Quellplaylist als leere Playlist', async () => {
+  it('behält die Titel, wenn die Quellplaylist geleert wurde', async () => {
     await syncPlaylists(fakeProvider([meta('p1')], { p1: ids('a') }));
     await syncPlaylists(fakeProvider([meta('p1')], { p1: ids() }));
-    expect(state().playlists[0].trackIds).toEqual([]);
+    expect(sourceIdsOf(state().playlists[0].id)).toEqual(['a']);
+    expect(state().playlists[0].goneTrackIds).toEqual(state().playlists[0].trackIds);
   });
 
   it('meldet den Fortschritt je Playlist', async () => {
@@ -221,10 +251,16 @@ describe('syncPlaylists', () => {
 });
 
 describe('formatSyncSummary', () => {
-  const base = { total: 3, created: 2, updated: 1, failed: 0, failures: [], skippedTracks: 0 };
+  const base = { total: 3, created: 2, updated: 1, failed: 0, failures: [], skippedTracks: 0, keptTracks: 0, missingPlaylists: 0 };
 
   it('formuliert das Ergebnis', () => {
     expect(formatSyncSummary(base)).toBe('3 Playlists synchronisiert: 2 neu, 1 aktualisiert, 0 fehlgeschlagen.');
+  });
+
+  it('nennt behaltene Titel und Playlists', () => {
+    expect(formatSyncSummary({ ...base, keptTracks: 2, missingPlaylists: 1 })).toBe(
+      '3 Playlists synchronisiert: 2 neu, 1 aktualisiert, 0 fehlgeschlagen. 2 Titel fehlen dort inzwischen in ihren Playlists; Coda behält sie. 1 Playlist ist nicht mehr in deinem Konto; Coda behält sie.',
+    );
   });
 
   it('beachtet den Singular und nennt übersprungene Einträge', () => {

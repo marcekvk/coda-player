@@ -1,4 +1,5 @@
 import type { CodaTrack, SourceFilter } from '../types/music';
+import { playsInCoda } from '../tidal/playable';
 import { sampleItems } from './sample';
 import { filterTracksBySource } from './sourceFilters';
 
@@ -20,14 +21,14 @@ export interface QueueFillInput {
 
 /**
  * Wählt bis zu `count` zufällige, abspielbare Titel: ohne Dubletten (auch nicht gegenüber `exclude`), ohne Titel,
- * deren Datei fehlt (`missing`), und nur aus der gewählten Quelle (gleiche Logik wie der globale Quellenfilter).
+ * deren Datei fehlt (`missing`) oder die nur in Tidal laufen, und nur aus der gewählten Quelle (gleiche Logik wie der globale Quellenfilter).
  * Gibt die Titel-IDs in der gewürfelten Reihenfolge zurück; weniger als `count`, wenn nicht genug Titel passen.
  */
 export function pickFillTrackIds({ tracks, count, exclude, sourceFilter = 'all', seed }: QueueFillInput): string[] {
   const seen = new Set<string>(exclude ?? []);
   const candidates: CodaTrack[] = [];
   for (const track of filterTracksBySource([...tracks], sourceFilter)) {
-    if (track.missing === true || seen.has(track.id)) {
+    if (track.missing === true || !playsInCoda(track) || seen.has(track.id)) {
       continue;
     }
     seen.add(track.id);

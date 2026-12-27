@@ -98,3 +98,34 @@ describe('Quellen-Filter: nur hinzugefügte Quellen', () => {
     expect(screen.getAllByRole('button', { name: /^Album .* öffnen$/ })).toHaveLength(1);
   });
 });
+
+describe('Titel bei mehreren Diensten', () => {
+  const both = makeTrack('b1', { title: 'Beide', sources: ['spotify', 'tidal'], activeSource: 'spotify' });
+  const tidal = makeTrack('t1', { title: 'Allein', sources: ['tidal'], activeSource: 'tidal' });
+  const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
+
+  it('„Nur bei Tidal“ erscheint zur gewählten Quelle und blendet gemeinsame Titel aus', () => {
+    resetStore([both, tidal]);
+    renderTable([both, tidal]);
+    expect(chips()).toEqual(['Alle', 'Spotify', 'Tidal']);
+    fireEvent.click(screen.getByRole('button', { name: 'Tidal' }));
+    expect(chips()).toEqual(['Alle', 'Spotify', 'Tidal', 'Nur bei Tidal']);
+    expect(screen.getByText('Beide')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nur bei Tidal' }));
+    expect(screen.queryByText('Beide')).toBeNull();
+    expect(screen.getByText('Allein')).toBeTruthy();
+    expect([pressed('Tidal'), pressed('Nur bei Tidal')]).toEqual(['true', 'true']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nur bei Tidal' })); // hebt nur die Eingrenzung auf
+    expect(useCodaStore.getState().sourceFilter).toBe('tidal');
+  });
+
+  it('fällt auf die Quelle zurück, wenn es keine gemeinsamen Titel mehr gibt', () => {
+    resetStore([both, tidal]);
+    act(() => useCodaStore.getState().setSourceFilter('only:tidal'));
+    renderTable([both, tidal]);
+    act(() => useCodaStore.setState({ tracks: [tidal] }));
+    expect(useCodaStore.getState().sourceFilter).toBe('tidal');
+  });
+});

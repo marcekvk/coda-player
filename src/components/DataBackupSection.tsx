@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { Download, Upload } from 'lucide-react';
+import { Download, FileDown, Upload } from 'lucide-react';
 import { useFormat, useT } from '../i18n/react';
 import { applyBackup, backupFileName, buildBackup, parseBackup, serializeBackup } from '../store/backup';
 import type { BackupErrorCode } from '../store/backup';
 import type { PersistedCodaState } from '../store/useCodaStore';
 import { useCodaStore } from '../store/useCodaStore';
-import { downloadTextFile, readFileAsText } from '../utils/download';
+import { readFileAsText } from '../utils/download';
+import { ALL_PLAYLISTS_CSV_FILE, playlistsToCsv } from '../utils/playlistsCsv';
+import { saveTextFile } from '../utils/saveTextFile';
 import { CollapsibleSection } from './CollapsibleSection';
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coda-accentText';
@@ -30,6 +32,7 @@ interface PendingImport {
 export function DataBackupSection({ flat = false }: { flat?: boolean } = {}) {
   const t = useT();
   const format = useFormat();
+  const hasPlaylists = useCodaStore((s) => s.playlists.length > 0);
   const inputRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [pending, setPending] = useState<PendingImport | null>(null);
@@ -39,16 +42,31 @@ export function DataBackupSection({ flat = false }: { flat?: boolean } = {}) {
     playlists: t('folders.playlists', { count: state.playlists.length }),
   });
 
-  const handleExport = () => {
+  const handleExport = async () => {
     setPending(null);
+    setMessage(null);
     try {
       const now = new Date();
       const backup = buildBackup(undefined, now);
       const file = backupFileName(now);
-      downloadTextFile(file, serializeBackup(backup));
-      setMessage({ text: t('backup.export.done', { file, ...describe(backup.state) }), error: false });
+      if (await saveTextFile(file, serializeBackup(backup))) {
+        setMessage({ text: t('backup.export.done', { file, ...describe(backup.state) }), error: false });
+      }
     } catch {
       setMessage({ text: t('backup.export.failed'), error: true });
+    }
+  };
+
+  const handleExportPlaylists = async () => {
+    setPending(null);
+    setMessage(null);
+    const { playlists, tracks, favoritesPlaylistId } = useCodaStore.getState();
+    try {
+      if (await saveTextFile(ALL_PLAYLISTS_CSV_FILE, playlistsToCsv(playlists, tracks, favoritesPlaylistId), 'text/csv;charset=utf-8')) {
+        setMessage({ text: t('playlistsCsv.done'), error: false });
+      }
+    } catch {
+      setMessage({ text: t('playlistsCsv.failed'), error: true });
     }
   };
 
@@ -92,13 +110,17 @@ export function DataBackupSection({ flat = false }: { flat?: boolean } = {}) {
   return (
     <CollapsibleSection flat={flat} id="backup" title={t('backup.heading')} summary={t('backup.summary')} description={t('backup.intro')}>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={handleExport} className={`${BUTTON} ${FOCUS_RING}`}>
+        <button type="button" onClick={() => void handleExport()} className={`${BUTTON} ${FOCUS_RING}`}>
           <Download className="h-4 w-4" aria-hidden="true" />
           {t('backup.export')}
         </button>
         <button type="button" onClick={() => inputRef.current?.click()} className={`${BUTTON} ${FOCUS_RING}`}>
           <Upload className="h-4 w-4" aria-hidden="true" />
           {t('backup.import')}
+        </button>
+        <button type="button" onClick={() => void handleExportPlaylists()} disabled={!hasPlaylists} className={`${BUTTON} ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-50`}>
+          <FileDown className="h-4 w-4" aria-hidden="true" />
+          {t('playlistsCsv.exportAll')}
         </button>
         <input
           ref={inputRef}

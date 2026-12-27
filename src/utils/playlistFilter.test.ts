@@ -37,7 +37,7 @@ describe('parsePlaylistFilter', () => {
   it('akzeptiert bekannte Filter und fällt sonst auf "all" zurück', () => {
     expect(parsePlaylistFilter('local')).toBe('local');
     expect(parsePlaylistFilter('spotify')).toBe('spotify');
-    expect(parsePlaylistFilter('tidal')).toBe('all');
+    expect(parsePlaylistFilter('tidal')).toBe('tidal');
     expect(parsePlaylistFilter(null)).toBe('all');
   });
 });

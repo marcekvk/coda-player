@@ -1,11 +1,10 @@
 import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
 import { useMemo } from 'react';
 import {
+  ExternalLink,
   ListOrdered,
   Pause,
   PictureInPicture2,
-  Pin,
-  PinOff,
   Play,
   Repeat,
   Repeat1,
@@ -28,6 +27,8 @@ import { useAlbumDetail } from './AlbumDetail';
 import { ArtistLink } from './ArtistLink';
 import { LikeButton } from './LikeButton';
 import { CoverImage } from './TrackTable';
+import { openInTidalWithNotice, tidalTrackTarget } from '../tidal/openInTidal';
+import { playsInCoda } from '../tidal/playable';
 import { Tooltip } from './Tooltip';
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coda-accentText';
@@ -63,8 +64,6 @@ export function PlayerBar({ onOpenQueue }: PlayerBarProps) {
   const togglePlay = useCodaStore((s) => s.togglePlay);
   const seek = useCodaStore((s) => s.seek);
   const setVolume = useCodaStore((s) => s.setVolume);
-  const alwaysOnTop = useMiniMode((s) => s.alwaysOnTop);
-  const toggleAlwaysOnTop = useMiniMode((s) => s.toggleAlwaysOnTop);
   const enterMini = useMiniMode((s) => s.enter);
   // Fenstersteuerung gibt es nur in der App, nicht in der Browser-Version.
   const inApp = isTauri();
@@ -78,7 +77,15 @@ export function PlayerBar({ onOpenQueue }: PlayerBarProps) {
   const durationSec = currentTrack?.durationSec ?? 0;
   const progressRatio = durationSec > 0 ? Math.min(1, progressSec / durationSec) : 0;
 
+  // Ein Titel, der nur in Tidal läuft (Quelle umgestellt oder aus einem älteren Stand): der Knopf führt dorthin.
+  const externalTarget = currentTrack && !playsInCoda(currentTrack) ? tidalTrackTarget(currentTrack) : null;
+  const playLabel = externalTarget ? t('tidal.openInApp') : isPlaying ? t('player.pause') : t('player.play');
+
   const handleTogglePlay = () => {
+    if (externalTarget) {
+      openInTidalWithNotice(externalTarget);
+      return;
+    }
     // Am Ende des Titels startet ein erneuter Klick von vorn.
     if (!isPlaying && hasTrack && durationSec > 0 && progressSec >= durationSec) {
       seek(0);
@@ -218,15 +225,17 @@ export function PlayerBar({ onOpenQueue }: PlayerBarProps) {
                 <SkipBack className="h-5 w-5" aria-hidden="true" />
               </button>
             </Tooltip>
-            <Tooltip label={isPlaying ? t('player.pause') : t('player.play')}>
+            <Tooltip label={playLabel}>
               <button
                 type="button"
                 onClick={handleTogglePlay}
                 disabled={!hasTrack}
-                aria-label={isPlaying ? t('player.pause') : t('player.play')}
+                aria-label={playLabel}
                 className={`flex h-10 w-10 items-center justify-center rounded-full bg-coda-accent text-coda-onAccent transition-colors hover:bg-coda-accentHover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-coda-accent ${FOCUS_RING}`}
               >
-                {isPlaying ? (
+                {externalTarget ? (
+                  <ExternalLink className="h-5 w-5" aria-hidden="true" />
+                ) : isPlaying ? (
                   <Pause className="h-5 w-5" aria-hidden="true" />
                 ) : (
                   <Play className="h-5 w-5" aria-hidden="true" />
@@ -294,35 +303,16 @@ export function PlayerBar({ onOpenQueue }: PlayerBarProps) {
 
         <div className="hidden min-w-0 items-center justify-end gap-2 md:flex">
           {inApp ? (
-            <>
-              <Tooltip label={t('mini.alwaysOnTop')}>
-                <button
-                  type="button"
-                  onClick={() => void toggleAlwaysOnTop()}
-                  aria-pressed={alwaysOnTop}
-                  aria-label={t('mini.alwaysOnTop')}
-                  className={`rounded p-2 transition-colors ${FOCUS_RING} ${
-                    alwaysOnTop ? 'text-coda-accentText' : 'text-coda-textMuted hover:text-coda-text'
-                  }`}
-                >
-                  {alwaysOnTop ? (
-                    <Pin className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <PinOff className="h-4 w-4" aria-hidden="true" />
-                  )}
-                </button>
-              </Tooltip>
-              <Tooltip label={t('mini.enterTooltip')}>
-                <button
-                  type="button"
-                  onClick={() => void enterMini()}
-                  aria-label={t('mini.enter')}
-                  className={`rounded p-2 text-coda-textMuted transition-colors hover:text-coda-text ${FOCUS_RING}`}
-                >
-                  <PictureInPicture2 className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </Tooltip>
-            </>
+            <Tooltip label={t('mini.enterTooltip')}>
+              <button
+                type="button"
+                onClick={() => void enterMini()}
+                aria-label={t('mini.enter')}
+                className={`rounded p-2 text-coda-textMuted transition-colors hover:text-coda-text ${FOCUS_RING}`}
+              >
+                <PictureInPicture2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </Tooltip>
           ) : null}
           {onOpenQueue ? (
             <Tooltip label={queueLabel} className="mr-2 inline-flex">

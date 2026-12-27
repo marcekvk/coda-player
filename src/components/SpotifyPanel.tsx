@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { ChevronRight, Loader2, X } from 'lucide-react';
 import { t as translateNow } from '../i18n';
 import { useRich, useT } from '../i18n/react';
-import { isLocalhostOrigin, suggestedRedirectUri } from '../spotify/config';
+import { SPOTIFY_PORTAL_URL, isLocalhostOrigin, suggestedRedirectUri } from '../spotify/config';
 import { getActiveClientId, hasBuiltInClientId, isValidClientId } from '../spotify/clientId';
 import type { SpotifyAppMode } from '../spotify/clientId';
 import { useSpotifyStore } from '../spotify/useSpotifyStore';
 import type { PlaylistSyncFailure } from '../sync/playlistSync';
+import { ServiceNotice, SetupGuide } from './ServiceSetup';
 import { Tooltip } from './Tooltip';
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coda-accentText';
@@ -148,6 +149,7 @@ export function SpotifyPanel() {
 
   return (
     <div className="mt-3 space-y-3">
+      <ServiceNotice saves={t('spotify.notice.saves')} playback={t('spotify.notice.playback')} playsInCoda />
       {/* Die Spotify-App ist immer sichtbar; geändert wird sie nur ohne laufende Verbindung. */}
       <fieldset className="space-y-2" disabled={connected}>
           <legend className="mb-1 text-xs font-medium text-coda-text">{t(builtIn ? 'spotify.mode.legend' : 'spotify.mode.own.title')}</legend>
@@ -176,11 +178,18 @@ export function SpotifyPanel() {
                 onSelect={setAppMode}
               />
             </>
-          ) : (
-            <p className="text-xs text-coda-textMuted">{t('spotify.mode.own.desc')}</p>
-          )}
+          ) : null}
           {appSettings.mode === 'own' ? (
-            <div className={`space-y-1 ${builtIn ? 'ml-6' : ''}`}>
+            <div className={`space-y-2 ${builtIn ? 'ml-6' : ''}`}>
+              {connected ? null : (
+                <SetupGuide
+                  portalUrl={SPOTIFY_PORTAL_URL}
+                  portalLabel={t('spotify.setup.portal')}
+                  createStep={t('spotify.setup.create')}
+                  redirectUri={suggestedRedirectUri()}
+                  permissionsStep={t('spotify.setup.apis')}
+                />
+              )}
               <label htmlFor="spotify-own-client-id" className="block text-xs text-coda-textMuted">
                 {t('spotify.own.label')}
               </label>
@@ -194,16 +203,16 @@ export function SpotifyPanel() {
                 spellCheck={false}
                 autoComplete="off"
                 aria-invalid={ownIdInvalid}
-                aria-describedby="spotify-own-hint"
+                aria-describedby={ownIdInvalid ? 'spotify-own-hint' : undefined}
                 className={`w-full max-w-md rounded-lg border bg-coda-base px-3 py-2 font-mono text-xs text-coda-text ${
                   ownIdInvalid ? 'border-coda-danger' : 'border-coda-border'
                 } ${FOCUS_RING}`}
               />
-              <p id="spotify-own-hint" className={`text-xs ${ownIdInvalid ? 'text-coda-danger' : 'text-coda-textMuted'}`}>
-                {ownIdInvalid
-                  ? t('spotify.own.invalid')
-                  : t('spotify.own.redirect', { uri: suggestedRedirectUri() })}
-              </p>
+              {ownIdInvalid ? (
+                <p id="spotify-own-hint" className="text-xs text-coda-danger">
+                  {t('spotify.own.invalid')}
+                </p>
+              ) : null}
             </div>
           ) : null}
       </fieldset>
@@ -266,12 +275,6 @@ export function SpotifyPanel() {
       {connecting && !connected ? (
         <p role="status" className="text-xs text-coda-textMuted">
           {t('auth.waitingBrowser')}
-        </p>
-      ) : null}
-
-      {connected ? (
-        <p className="text-xs text-coda-textMuted">
-          {t('spotify.note')}
         </p>
       ) : null}
 

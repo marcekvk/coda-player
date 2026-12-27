@@ -5,7 +5,8 @@ import { useT } from '../i18n/react';
 import type { TFunction } from '../i18n/react';
 import { useProfileStore } from '../profile/useProfileStore';
 import { useCodaStore } from '../store/useCodaStore';
-import { readFileAsArrayBuffer, downloadTextFile } from '../utils/download';
+import { readFileAsArrayBuffer } from '../utils/download';
+import { saveTextFile } from '../utils/saveTextFile';
 import type { RecordInputError } from '../utils/records';
 import {
   MAX_CSV_BYTES,
@@ -148,19 +149,29 @@ export function RecordsCsvTools() {
 
   const csvVisible = enabled || records.length > 0;
 
-  const handleTemplate = () => {
-    downloadTextFile(RECORDS_TEMPLATE_FILE, recordsTemplateCsv(), 'text/csv;charset=utf-8');
+  /** Speichert eine CSV und meldet `done`; bricht der Nutzer den Sichern-Dialog ab, bleibt die Meldung leer. */
+  const saveCsv = async (file: string, csv: string, done: string) => {
     setPending(null);
     setResult(null);
-    setMessage({ text: t('recordsCsv.template.done', { file: RECORDS_TEMPLATE_FILE }), error: false });
+    setMessage(null);
+    try {
+      if (await saveTextFile(file, csv, 'text/csv;charset=utf-8')) {
+        setMessage({ text: done, error: false });
+      }
+    } catch {
+      setMessage({ text: t('playlistsCsv.failed'), error: true });
+    }
   };
 
-  const handleExport = () => {
-    downloadTextFile(RECORDS_EXPORT_FILE, recordsToCsv(records), 'text/csv;charset=utf-8');
-    setPending(null);
-    setResult(null);
-    setMessage({ text: t('recordsCsv.export.done', { file: RECORDS_EXPORT_FILE, count: records.length }), error: false });
-  };
+  const handleTemplate = () =>
+    void saveCsv(RECORDS_TEMPLATE_FILE, recordsTemplateCsv(), t('recordsCsv.template.done', { file: RECORDS_TEMPLATE_FILE }));
+
+  const handleExport = () =>
+    void saveCsv(
+      RECORDS_EXPORT_FILE,
+      recordsToCsv(records),
+      t('recordsCsv.export.done', { file: RECORDS_EXPORT_FILE, count: records.length }),
+    );
 
   const handleFileChosen = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];

@@ -56,7 +56,7 @@ describe('Texte außerhalb von React folgen der aktiven Sprache', () => {
   });
 
   it('Sync- und Neueinlese-Zusammenfassungen mit Plural', () => {
-    const base = { total: 3, created: 2, updated: 1, failed: 0, failures: [], skippedTracks: 0 };
+    const base = { total: 3, created: 2, updated: 1, failed: 0, failures: [], skippedTracks: 0, keptTracks: 0, missingPlaylists: 0 };
     expect(formatSyncSummary(base)).toBe('3 playlists synced: 2 new, 1 updated, 0 failed.');
     expect(formatSyncSummary({ ...base, created: 1, updated: 0, failed: 1, skippedTracks: 4 })).toBe(
       '1 playlist synced: 1 new, 0 updated, 1 failed (4 entries without a track skipped).',

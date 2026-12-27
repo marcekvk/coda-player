@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ListEnd, Pencil } from 'lucide-react';
+import { Check, ExternalLink, ListEnd, Pencil } from 'lucide-react';
 import { useT } from '../i18n/react';
 import { useCodaStore } from '../store/useCodaStore';
+import { openInTidalWithNotice, tidalTrackTarget } from '../tidal/openInTidal';
+import { playsInCoda } from '../tidal/playable';
 import type { CodaTrack } from '../types/music';
 import { AddToPlaylistMenu } from './AddToPlaylistMenu';
 import { EditMetadataDialog } from './EditMetadataDialog';
@@ -14,7 +16,7 @@ const CONFIRM_MS = 1200;
 /** Der Warteschlangen-Knopf entfällt unter `sm`; dort steht "Zur Warteschlange" im Titelmenü. */
 export const NARROW_HIDDEN = 'hidden sm:inline-flex';
 
-/** Hängt den Titel an die Warteschlange an und bestätigt kurz mit einem Haken. */
+/** Hängt den Titel an die Warteschlange an und bestätigt kurz mit einem Haken. Läuft er nur in Tidal, steht hier der Weg dorthin. */
 export function QueueButton({ track, className }: { track: CodaTrack; className?: string }) {
   const t = useT();
   const addToQueue = useCodaStore((s) => s.addToQueue);
@@ -27,6 +29,25 @@ export function QueueButton({ track, className }: { track: CodaTrack; className?
     const timer = setTimeout(() => setAdded(false), CONFIRM_MS);
     return () => clearTimeout(timer);
   }, [added]);
+
+  if (!playsInCoda(track)) {
+    const target = tidalTrackTarget(track);
+    return target ? (
+      <Tooltip label={t('tidal.openInApp')} align="end" className={className}>
+        <button
+          type="button"
+          aria-label={t('tidal.openAria', { title: track.title })}
+          onClick={(event) => {
+            event.stopPropagation();
+            openInTidalWithNotice(target);
+          }}
+          className={`rounded p-1.5 text-coda-textMuted transition-colors hover:text-coda-text ${FOCUS_RING}`}
+        >
+          <ExternalLink className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </Tooltip>
+    ) : null;
+  }
 
   return (
     <Tooltip label={t('row.queue')} align="end" className={className}>

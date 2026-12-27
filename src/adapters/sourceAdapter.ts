@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import type { CodaSource, CodaTrack } from '../types/music';
+import { tidalAdapter } from '../tidal/tidalAdapter';
 import { spotifyAdapter } from '../spotify/spotifyAdapter';
 import { LocalFileAdapter } from './localFileAdapter';
 
@@ -21,6 +22,8 @@ import { LocalFileAdapter } from './localFileAdapter';
  */
 export interface AudioSourceAdapter {
   readonly source: CodaSource;
+  /** `play` übergibt den Titel an eine andere App; Coda selbst spielt nichts ab (Tidal). */
+  readonly playsExternally?: boolean;
   canPlay(track: CodaTrack): boolean;
   play(track: CodaTrack): Promise<void>;
   pause(): void;
@@ -131,6 +134,7 @@ const adapters: Record<CodaSource, AudioSourceAdapter> = {
   local: new LocalFileAdapter(),
   // Web Playback SDK (Premium). Lädt das SDK erst bei der ersten Spotify-Wiedergabe.
   spotify: spotifyAdapter,
+  tidal: tidalAdapter,
   apple: new StubAudioAdapter('apple'),
 };
 

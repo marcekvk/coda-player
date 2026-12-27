@@ -527,6 +527,16 @@ describe('Quellenfilter beim Öffnen eines Albums', () => {
     expect(state().sourceFilter).toBe('all');
   });
 
+  it('nennt alle Quellen der Titel, nicht nur die, über die Coda abspielt', () => {
+    resetStore([song('t1', 1, { sources: ['spotify', 'tidal'], activeSource: 'spotify' })]);
+    act(() => state().setSourceFilter('tidal'));
+    render(<Harness />);
+    open();
+    expect(within(face('front')).getByText('Spotify')).toBeTruthy();
+    expect(within(face('front')).getByText('Tidal')).toBeTruthy();
+    expect(state().sourceFilter).toBe('tidal');
+  });
+
   it('Filter Spotify bleibt, wenn das Album Spotify-Titel hat', () => {
     act(() => state().setSourceFilter('spotify'));
     render(<Harness albumKeyToOpen={albumKey(makeTrack('sp', { album: 'Spotify Album', artist: 'Pop' }))} />);

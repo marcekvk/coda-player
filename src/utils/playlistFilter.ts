@@ -22,7 +22,7 @@ export function playlistFilterLabel(filter: PlaylistFilter): string {
   }
 }
 
-const FILTER_ORDER: PlaylistFilter[] = ['all', 'own', 'local', 'spotify', 'apple'];
+const FILTER_ORDER: PlaylistFilter[] = ['all', 'own', 'local', 'spotify', 'tidal', 'apple'];
 
 export function parsePlaylistFilter(raw: string | null): PlaylistFilter {
   return FILTER_ORDER.includes(raw as PlaylistFilter) ? (raw as PlaylistFilter) : 'all';

@@ -10,7 +10,7 @@ export interface PickerGroup {
 }
 
 /** Reihenfolge der Quellen-Gruppen (eigene Playlists stehen immer zuerst). */
-const SOURCE_ORDER: readonly CodaSource[] = ['spotify', 'apple', 'local'];
+const SOURCE_ORDER: readonly CodaSource[] = ['spotify', 'tidal', 'apple', 'local'];
 const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
 
 /**

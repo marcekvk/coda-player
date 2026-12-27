@@ -62,7 +62,7 @@ describe('Abschnitt „Backup“ (aufklappbar)', () => {
 });
 
 describe('Backup erstellen', () => {
-  it('lädt den Gesamtstand als JSON-Datei herunter und bestätigt es', () => {
+  it('lädt den Gesamtstand als JSON-Datei herunter und bestätigt es', async () => {
     state().createPlaylist('Mix');
     renderBackup();
     fireEvent.click(screen.getByRole('button', { name: 'Backup erstellen' }));
@@ -71,8 +71,20 @@ describe('Backup erstellen', () => {
     const file = JSON.parse(downloads[0].text);
     expect(file.state.tracks).toHaveLength(2);
     expect(file.state.playlists).toHaveLength(1);
-    expect(screen.getByRole('status').textContent).toContain('Backup erstellt als coda-backup-');
+    expect((await screen.findByRole('status')).textContent).toContain('Backup erstellt als coda-backup-');
     expect(screen.getByRole('status').textContent).toContain('2 Titel, 1 Playlist');
+  });
+
+  it('speichert alle Playlists als CSV; ohne Playlists gesperrt', async () => {
+    const { unmount } = renderBackup();
+    expect((screen.getByRole('button', { name: 'Alle Playlists als CSV' }) as HTMLButtonElement).disabled).toBe(true);
+    unmount();
+    state().addTrackToPlaylist(state().createPlaylist('Mix'), 'a');
+    renderBackup();
+    fireEvent.click(screen.getByRole('button', { name: 'Alle Playlists als CSV' }));
+    expect((await screen.findByRole('status')).textContent).toContain('CSV-Datei gespeichert');
+    expect(downloads[0].fileName).toBe('coda-playlists.csv');
+    expect(downloads[0].text).toContain('Mix;Coda;1;');
   });
 });
 

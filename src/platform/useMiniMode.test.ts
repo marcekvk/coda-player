@@ -43,7 +43,6 @@ describe('useMiniMode', () => {
     await useMiniMode.getState().exit();
     expect(useMiniMode.getState().mini).toBe(false);
     expect(exitMock).toHaveBeenCalledTimes(1);
-    expect(exitMock).toHaveBeenCalledWith({ alwaysOnTop: false });
   });
 
   it('bleibt in der Vollansicht, wenn das Verkleinern fehlschlägt', async () => {
@@ -71,12 +70,11 @@ describe('useMiniMode', () => {
     expect(enterMock).toHaveBeenCalledTimes(1);
   });
 
-  it('merkt "Immer im Vordergrund" und wendet es global an, auch in der Vollansicht', async () => {
-    expect(useMiniMode.getState().mini).toBe(false);
+  it('merkt "Immer im Vordergrund" und wendet es nur im Mini-Modus an', async () => {
     await useMiniMode.getState().toggleAlwaysOnTop();
     expect(useMiniMode.getState().alwaysOnTop).toBe(true);
     expect(localStorage.getItem(ALWAYS_ON_TOP_STORAGE_KEY)).toBe('1');
-    expect(topMock).toHaveBeenLastCalledWith(true);
+    expect(topMock).not.toHaveBeenCalled();
 
     await useMiniMode.getState().enter();
     expect(enterMock).toHaveBeenLastCalledWith({ alwaysOnTop: true });
@@ -85,22 +83,12 @@ describe('useMiniMode', () => {
     expect(localStorage.getItem(ALWAYS_ON_TOP_STORAGE_KEY)).toBe('0');
   });
 
-  it('behält den Pin beim Verlassen des Mini-Modus', async () => {
-    await useMiniMode.getState().toggleAlwaysOnTop();
+  it('merkt den Pin über das Verlassen des Mini-Modus hinaus', async () => {
     await useMiniMode.getState().enter();
+    await useMiniMode.getState().toggleAlwaysOnTop();
     await useMiniMode.getState().exit();
-    expect(exitMock).toHaveBeenCalledWith({ alwaysOnTop: true });
     expect(useMiniMode.getState().alwaysOnTop).toBe(true);
-  });
-
-  it('wendet die gemerkte Einstellung beim Start an, nur in der App', async () => {
-    useMiniMode.setState({ alwaysOnTop: true });
-    await useMiniMode.getState().applyAlwaysOnTop();
-    expect(topMock).toHaveBeenCalledWith(true);
-
-    topMock.mockClear();
-    setTauri(false);
-    await useMiniMode.getState().applyAlwaysOnTop();
-    expect(topMock).not.toHaveBeenCalled();
+    await useMiniMode.getState().enter();
+    expect(enterMock).toHaveBeenLastCalledWith({ alwaysOnTop: true });
   });
 });

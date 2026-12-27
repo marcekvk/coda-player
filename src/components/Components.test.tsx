@@ -31,7 +31,6 @@ describe('PlayerBar: Fensterknöpfe', () => {
       delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
     }
   };
-  const pin = () => screen.getByRole('button', { name: 'Immer im Vordergrund' });
   const mini = () => screen.getByRole('button', { name: 'Mini-Player' });
 
   beforeEach(() => {
@@ -42,39 +41,20 @@ describe('PlayerBar: Fensterknöpfe', () => {
   });
   afterEach(() => setTauri(false));
 
-  it('blendet Pin und Mini-Player im Browser aus', () => {
+  it('blendet den Mini-Player im Browser aus', () => {
     setTauri(false);
     render(<><PlayerBar onOpenQueue={() => undefined} /><AlbumDetailHost /></>);
-    expect(screen.queryByRole('button', { name: 'Immer im Vordergrund' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Mini-Player' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Warteschlange öffnen' })).toBeTruthy();
   });
 
-  it('zeigt in der App Pin, Mini-Player und Warteschlange in dieser Reihenfolge', () => {
+  it('zeigt in der App Mini-Player und Warteschlange in dieser Reihenfolge; den Pin gibt es nur im Mini-Player', () => {
     render(<><PlayerBar onOpenQueue={() => undefined} /><AlbumDetailHost /></>);
-    const buttons = [pin(), mini(), screen.getByRole('button', { name: 'Warteschlange öffnen' })];
+    expect(screen.queryByRole('button', { name: 'Immer im Vordergrund' })).toBeNull();
+    const buttons = [mini(), screen.getByRole('button', { name: 'Warteschlange öffnen' })];
     for (let i = 0; i < buttons.length - 1; i += 1) {
       expect(buttons[i].compareDocumentPosition(buttons[i + 1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
-  });
-
-  it('der Pin schaltet "Immer im Vordergrund" um (aria-pressed, global, auch in der Vollansicht)', async () => {
-    render(<><PlayerBar onOpenQueue={() => undefined} /><AlbumDetailHost /></>);
-    expect(pin().getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(pin());
-    await vi.waitFor(() => expect(windowApi.setWindowAlwaysOnTop).toHaveBeenCalledWith(true));
-    expect(pin().getAttribute('aria-pressed')).toBe('true');
-    expect(useMiniMode.getState().mini).toBe(false);
-    expect(useMiniMode.getState().alwaysOnTop).toBe(true);
-    fireEvent.click(pin());
-    await vi.waitFor(() => expect(windowApi.setWindowAlwaysOnTop).toHaveBeenLastCalledWith(false));
-    expect(pin().getAttribute('aria-pressed')).toBe('false');
-  });
-
-  it('der Pin teilt den Zustand mit dem Mini-Modus', () => {
-    useMiniMode.setState({ alwaysOnTop: true });
-    render(<><PlayerBar onOpenQueue={() => undefined} /><AlbumDetailHost /></>);
-    expect(pin().getAttribute('aria-pressed')).toBe('true');
   });
 
   it('der Mini-Player-Knopf wechselt in den Mini-Modus', async () => {

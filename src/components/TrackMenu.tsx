@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
-import { Disc3, FolderSearch, ListEnd, ListPlus, Pencil, Share, User } from 'lucide-react';
+import { Disc3, ExternalLink, FolderSearch, ListEnd, ListPlus, Pencil, Share, User } from 'lucide-react';
 import { useT } from '../i18n/react';
 import { canRevealInFinder, revealInFinder } from '../localSources/revealInFinder';
 import { useCodaStore } from '../store/useCodaStore';
 import type { CodaTrack } from '../types/music';
+import { openInTidalWithNotice, tidalTrackTarget } from '../tidal/openInTidal';
+import { playsInCoda } from '../tidal/playable';
 import { shareTrackText } from '../utils/shareText';
 import { trackNavigationTargets } from '../utils/trackTargets';
 import { useAppNavigation } from './AppNavigation';
@@ -85,7 +87,7 @@ export function TrackMenu({
       });
     }
   }
-  if (queueInMenu || queueFallback) {
+  if ((queueInMenu || queueFallback) && playsInCoda(track)) {
     items.push({
       id: 'queue',
       label: t('row.queue'),
@@ -113,6 +115,15 @@ export function TrackMenu({
       label: t('row.reveal'),
       icon: <FolderSearch className="h-4 w-4" aria-hidden="true" />,
       onSelect: () => void revealInFinder(track.localPath ?? ''),
+    });
+  }
+  const tidalTarget = tidalTrackTarget(track);
+  if (tidalTarget) {
+    items.push({
+      id: 'tidal',
+      label: t('tidal.openInApp'),
+      icon: <ExternalLink className="h-4 w-4" aria-hidden="true" />,
+      onSelect: () => openInTidalWithNotice(tidalTarget),
     });
   }
   items.push({

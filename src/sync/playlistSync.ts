@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { ProviderAuthError } from '../providers/types';
 import type { ExternalPlaylist, MusicProvider } from '../providers/types';
+import type { CodaSource } from '../types/music';
 import { useCodaStore } from '../store/useCodaStore';
 import type { AddTrackInput, AddTrackResult, MirrorPlaylistInput, MirrorPlaylistResult } from '../store/useCodaStore';
 
@@ -19,6 +20,10 @@ export interface PlaylistSyncSummary {
   failures: PlaylistSyncFailure[];
   /** Einträge ohne Coda-Titel (lokale Dateien, Episoden, nicht mehr verfügbare Titel). */
   skippedTracks: number;
+  /** Titel, die seit diesem Sync nicht mehr in ihrer Playlist beim Dienst stehen; sie bleiben in Coda. */
+  keptTracks: number;
+  /** Playlists, die der Dienst seit diesem Sync nicht mehr auflistet; sie bleiben in Coda. */
+  missingPlaylists: number;
 }
 
 export interface PlaylistSyncProgress {
@@ -32,6 +37,7 @@ export interface PlaylistSyncProgress {
 export interface PlaylistSyncTarget {
   addTrackToCoda: (input: AddTrackInput) => AddTrackResult;
   upsertMirroredPlaylist: (input: MirrorPlaylistInput) => MirrorPlaylistResult;
+  markMissingPlaylists: (source: CodaSource, presentExternalIds: readonly string[], at: string) => number;
 }
 
 export interface PlaylistSyncOptions {
@@ -41,8 +47,8 @@ export interface PlaylistSyncOptions {
 }
 
 const storeTarget = (): PlaylistSyncTarget => {
-  const { addTrackToCoda, upsertMirroredPlaylist } = useCodaStore.getState();
-  return { addTrackToCoda, upsertMirroredPlaylist };
+  const { addTrackToCoda, upsertMirroredPlaylist, markMissingPlaylists } = useCodaStore.getState();
+  return { addTrackToCoda, upsertMirroredPlaylist, markMissingPlaylists };
 };
 
 function errorMessage(error: unknown): string {
@@ -53,7 +59,7 @@ function errorMessage(error: unknown): string {
  * Spiegelt alle Playlists einer Quelle nach Coda (Einweg: Quelle -> Coda). Fehler einzelner
  * Playlists werden gesammelt und lassen deren bisherige Spiegelung unverändert; nur eine
  * ungültige Sitzung (`ProviderAuthError`) oder ein fehlgeschlagenes Laden der Playlist-Liste
- * bricht den ganzen Lauf ab.
+ * bricht den ganzen Lauf ab. Der Sync entfernt nichts: Was beim Dienst verschwindet, bleibt in Coda und wird gekennzeichnet.
  */
 export async function syncPlaylists(
   provider: MusicProvider,
@@ -67,8 +73,15 @@ export async function syncPlaylists(
     failed: 0,
     failures: [],
     skippedTracks: 0,
+    keptTracks: 0,
+    missingPlaylists: 0,
   };
   const syncedAt = now().toISOString();
+  summary.missingPlaylists = target.markMissingPlaylists(
+    provider.source,
+    playlists.map((playlist) => playlist.externalId),
+    syncedAt,
+  );
 
   for (const [index, playlist] of playlists.entries()) {
     onProgress?.({ done: index, total: playlists.length, current: playlist.name });
@@ -85,6 +98,7 @@ export async function syncPlaylists(
         syncedAt,
       });
       summary.skippedTracks += skipped;
+      summary.keptTracks += result.newlyGone;
       summary[result.status] += 1;
     } catch (error) {
       if (error instanceof ProviderAuthError) {
@@ -106,11 +120,16 @@ export async function syncPlaylists(
 export function formatSyncSummary(summary: PlaylistSyncSummary): string {
   const skipped =
     summary.skippedTracks > 0 ? t('sync.summary.skipped', { count: summary.skippedTracks }) : '';
-  return t('sync.summary', {
+  const kept = [
+    summary.keptTracks > 0 ? t('sync.summary.keptTracks', { count: summary.keptTracks }) : '',
+    summary.missingPlaylists > 0 ? t('sync.summary.missingPlaylists', { count: summary.missingPlaylists }) : '',
+  ];
+  const main = t('sync.summary', {
     count: summary.created + summary.updated,
     created: summary.created,
     updated: summary.updated,
     failed: summary.failed,
     skipped,
   });
+  return [main, ...kept].filter(Boolean).join(' ');
 }

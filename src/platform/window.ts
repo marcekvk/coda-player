@@ -124,16 +124,16 @@ export async function enterMiniWindow(options: { alwaysOnTop: boolean }): Promis
 
 /**
  * Stellt die Vollansicht wieder her und merkt sich Größe und Position des Mini-Fensters.
- * "Immer im Vordergrund" gilt global und bleibt deshalb nach dem Verlassen so, wie es gemerkt ist.
+ * "Immer im Vordergrund" gilt nur für den Mini-Player und endet hier.
  */
-export async function exitMiniWindow(options: { alwaysOnTop: boolean }): Promise<boolean> {
+export async function exitMiniWindow(): Promise<boolean> {
   if (!isTauri()) {
     return false;
   }
   const { win, dpi } = await load();
 
   saveMiniRect(await readRect(win));
-  await win.setAlwaysOnTop(options.alwaysOnTop);
+  await win.setAlwaysOnTop(false);
   await win.setMinSize(new dpi.LogicalSize(FULL_MIN_SIZE.width, FULL_MIN_SIZE.height));
 
   const full = savedFull;
