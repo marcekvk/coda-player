@@ -7,6 +7,7 @@ export interface ViewTitleLabels {
   artists: string;
   playlists: string;
   records: string;
+  wishlist: string;
   queue: string;
 }
 
@@ -40,6 +41,8 @@ export function viewTitle({ view, labels, playlistName, folderName, artistName }
       return labels.library;
     case 'records':
       return labels.records;
+    case 'wishlist':
+      return labels.wishlist;
     case 'queue':
       return labels.queue;
     case 'discover':

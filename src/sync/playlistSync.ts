@@ -2,6 +2,9 @@ import { t } from '../i18n';
 import { ProviderAuthError } from '../providers/types';
 import type { ExternalPlaylist, MusicProvider } from '../providers/types';
 import type { CodaSource } from '../types/music';
+import { reviewPlaylists } from './syncReview';
+import type { LoadedPlaylist } from './syncReview';
+import { confirmSync } from './useSyncReviewStore';
 import { useCodaStore } from '../store/useCodaStore';
 import type { AddTrackInput, AddTrackResult, MirrorPlaylistInput, MirrorPlaylistResult } from '../store/useCodaStore';
 
@@ -44,6 +47,8 @@ export interface PlaylistSyncOptions {
   target?: PlaylistSyncTarget;
   onProgress?: (progress: PlaylistSyncProgress) => void;
   now?: () => Date;
+  /** Läuft nach dem Laden und vor dem Übernehmen; wirft es, wird nichts geändert. */
+  review?: (listedIds: readonly string[], loaded: readonly LoadedPlaylist[]) => Promise<void>;
 }
 
 const storeTarget = (): PlaylistSyncTarget => {
@@ -55,17 +60,22 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : t('sync.unknownError');
 }
 
+/** Lässt die Oberfläche zwischen zwei Playlists weiterlaufen. */
+const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
 /**
- * Spiegelt alle Playlists einer Quelle nach Coda (Einweg: Quelle -> Coda). Fehler einzelner
- * Playlists werden gesammelt und lassen deren bisherige Spiegelung unverändert; nur eine
- * ungültige Sitzung (`ProviderAuthError`) oder ein fehlgeschlagenes Laden der Playlist-Liste
- * bricht den ganzen Lauf ab. Der Sync entfernt nichts: Was beim Dienst verschwindet, bleibt in Coda und wird gekennzeichnet.
+ * Spiegelt alle Playlists einer Quelle nach Coda (Einweg: Quelle -> Coda). Zuerst wird alles geladen, dann mit `review`
+ * verglichen (wirft es, bleibt Coda unverändert) und erst danach übernommen. Fehler einzelner Playlists werden gesammelt und
+ * lassen deren bisherige Spiegelung unverändert; nur eine ungültige Sitzung (`ProviderAuthError`) oder ein fehlgeschlagenes
+ * Laden der Playlist-Liste bricht den ganzen Lauf ab, ohne etwas zu ändern. Der Sync entfernt nichts: Was beim Dienst
+ * verschwindet, bleibt in Coda und wird gekennzeichnet.
  */
 export async function syncPlaylists(
   provider: MusicProvider,
-  { target = storeTarget(), onProgress, now = () => new Date() }: PlaylistSyncOptions = {},
+  { target = storeTarget(), onProgress, review, now = () => new Date() }: PlaylistSyncOptions = {},
 ): Promise<PlaylistSyncSummary> {
   const playlists: ExternalPlaylist[] = await provider.listPlaylists();
+  const listedIds = playlists.map((playlist) => playlist.externalId);
   const summary: PlaylistSyncSummary = {
     total: playlists.length,
     created: 0,
@@ -76,30 +86,12 @@ export async function syncPlaylists(
     keptTracks: 0,
     missingPlaylists: 0,
   };
-  const syncedAt = now().toISOString();
-  summary.missingPlaylists = target.markMissingPlaylists(
-    provider.source,
-    playlists.map((playlist) => playlist.externalId),
-    syncedAt,
-  );
 
+  const loaded: LoadedPlaylist[] = [];
   for (const [index, playlist] of playlists.entries()) {
     onProgress?.({ done: index, total: playlists.length, current: playlist.name });
     try {
-      const { tracks, skipped } = await provider.getPlaylistTracks(playlist.externalId);
-      const trackIds = tracks.map((input) => target.addTrackToCoda(input).trackId);
-      const result = target.upsertMirroredPlaylist({
-        source: provider.source,
-        externalId: playlist.externalId,
-        name: playlist.name,
-        description: playlist.description,
-        coverUrl: playlist.coverUrl,
-        trackIds,
-        syncedAt,
-      });
-      summary.skippedTracks += skipped;
-      summary.keptTracks += result.newlyGone;
-      summary[result.status] += 1;
+      loaded.push({ playlist, ...(await provider.getPlaylistTracks(playlist.externalId)) });
     } catch (error) {
       if (error instanceof ProviderAuthError) {
         throw error;
@@ -113,8 +105,35 @@ export async function syncPlaylists(
     }
   }
   onProgress?.({ done: playlists.length, total: playlists.length, current: null });
+
+  await review?.(listedIds, loaded);
+
+  const syncedAt = now().toISOString();
+  summary.missingPlaylists = target.markMissingPlaylists(provider.source, listedIds, syncedAt);
+  for (const { playlist, tracks, skipped } of loaded) {
+    const trackIds = tracks.map((input) => target.addTrackToCoda(input).trackId);
+    const result = target.upsertMirroredPlaylist({
+      source: provider.source,
+      externalId: playlist.externalId,
+      name: playlist.name,
+      description: playlist.description,
+      coverUrl: playlist.coverUrl,
+      trackIds,
+      syncedAt,
+    });
+    summary.skippedTracks += skipped;
+    summary.keptTracks += result.newlyGone;
+    summary[result.status] += 1;
+    await nextTask();
+  }
   return summary;
 }
+
+/** Vergleich und Rückfrage für `syncPlaylists` mit dem Stand des echten Stores. */
+export const reviewWithUser =
+  (source: CodaSource): NonNullable<PlaylistSyncOptions['review']> =>
+  (listedIds, loaded) =>
+    confirmSync(reviewPlaylists(source, listedIds, loaded, useCodaStore.getState()));
 
 /** Ergebnis-Meldung, z. B. „3 Playlists synchronisiert: 2 neu, 1 aktualisiert, 0 fehlgeschlagen“. */
 export function formatSyncSummary(summary: PlaylistSyncSummary): string {

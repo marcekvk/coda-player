@@ -28,7 +28,7 @@ describe('Namen und Reihenfolge', () => {
     const names = within(screen.getByRole('navigation', { name: 'Hauptnavigation' }))
       .getAllByRole('button')
       .map((button) => button.textContent?.trim());
-    expect(names).toEqual(['Home', 'Kollektion', 'Playlists', 'Künstler', 'Warteschlange', 'Einstellungen']);
+    expect(names).toEqual(['Home', 'Kollektion', 'Playlists', 'Künstler', 'Wunschliste', 'Warteschlange', 'Einstellungen']);
   });
 
   it('die alten Namen sind weg', () => {
@@ -43,7 +43,7 @@ describe('Namen und Reihenfolge', () => {
     renderSidebar();
     expect(
       within(screen.getByRole('navigation')).getAllByRole('button').map((button) => button.textContent?.trim()),
-    ).toEqual(['Home', 'Collection', 'Playlists', 'Artists', 'Queue', 'Settings']);
+    ).toEqual(['Home', 'Collection', 'Playlists', 'Artists', 'Wishlist', 'Queue', 'Settings']);
   });
 
   it('markiert die aktive Ansicht und meldet Klicks', () => {
@@ -107,7 +107,7 @@ describe('Einklappen', () => {
     expect(label.className).toBe('sr-only');
     // Tooltip mit Namen (rechts neben dem Icon)
     const tips = screen.getAllByRole('tooltip', { hidden: true }).map((tip) => tip.textContent);
-    expect(tips).toEqual(expect.arrayContaining(['Home', 'Kollektion', 'Playlists', 'Künstler', 'Warteschlange', 'Einstellungen']));
+    expect(tips).toEqual(expect.arrayContaining(['Home', 'Kollektion', 'Playlists', 'Künstler', 'Wunschliste', 'Warteschlange', 'Einstellungen']));
     expect(screen.getByRole('tooltip', { name: 'Seitenleiste ausklappen', hidden: true })).toBeTruthy();
     // Wortmarke ausgeblendet
     expect(screen.getByText('Coda').parentElement?.className).toContain('md:hidden');

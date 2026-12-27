@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { Download, FileDown, Upload } from 'lucide-react';
 import { useFormat, useT } from '../i18n/react';
-import { applyBackup, backupFileName, buildBackup, parseBackup, serializeBackup } from '../store/backup';
+import { applyBackup, parseBackup } from '../store/backup';
+import { saveBackup } from '../store/saveBackup';
 import type { BackupErrorCode } from '../store/backup';
 import type { PersistedCodaState } from '../store/useCodaStore';
 import { useCodaStore } from '../store/useCodaStore';
@@ -46,11 +47,9 @@ export function DataBackupSection({ flat = false }: { flat?: boolean } = {}) {
     setPending(null);
     setMessage(null);
     try {
-      const now = new Date();
-      const backup = buildBackup(undefined, now);
-      const file = backupFileName(now);
-      if (await saveTextFile(file, serializeBackup(backup))) {
-        setMessage({ text: t('backup.export.done', { file, ...describe(backup.state) }), error: false });
+      const saved = await saveBackup();
+      if (saved) {
+        setMessage({ text: t('backup.export.done', { file: saved.file, ...describe(saved.backup.state) }), error: false });
       }
     } catch {
       setMessage({ text: t('backup.export.failed'), error: true });

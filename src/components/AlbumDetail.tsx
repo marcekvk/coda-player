@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Disc, FileAudio, FolderSearch, ListEnd, Pause, Play, RotateCw, Shuffle, User, X, ExternalLink } from 'lucide-react';
+import { Disc, FileAudio, FolderSearch, ListEnd, Pause, Play, RotateCw, Shuffle, User, X, ExternalLink, ShoppingBag } from 'lucide-react';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { VIRTUALIZE_MIN_ROWS, useWindowedRows } from '../hooks/useWindowedRows';
 import { usePlaylistReorder } from '../hooks/usePlaylistReorder';
@@ -33,10 +33,12 @@ import { BulkActionBar } from './BulkActionBar';
 import { AlbumLikeButton, LikeButton } from './LikeButton';
 import { useVinylRecord } from '../hooks/useVinylRecord';
 import { ShareButton } from './ShareButton';
+import { TrackWishButton, WishButton } from './WishButton';
 import { PopupMenu } from './PopupMenu';
 import type { PopupMenuItem } from './PopupMenu';
 import { openInTidalWithNotice, tidalAlbumTarget, tidalPlayAllTarget, tidalPlaylistTarget } from '../tidal/openInTidal';
 import type { TidalTarget } from '../tidal/openInTidal';
+import { albumWish, useWishMenuItem, wishTracks } from '../hooks/useWish';
 import { goneTrackIdSet } from '../utils/playlistGone';
 import { playlistCsvFileName, playlistsToCsv } from '../utils/playlistsCsv';
 import { saveTextFile } from '../utils/saveTextFile';
@@ -202,7 +204,7 @@ interface AlbumDialogProps {
 }
 
 interface AlbumMenuProps {
-  title: string;
+  group: AlbumGroup;
   /** Künstler, wenn alle Titel denselben haben (sonst gibt es keinen Eintrag). */
   artist: string | null;
   revealPath: string | null;
@@ -210,8 +212,10 @@ interface AlbumMenuProps {
 }
 
 /** 3-Punkte-Menü für Alben ohne Platte: Künstler öffnen und, sofern lokal, "Im Finder zeigen". Teilen steht als Icon in der Zeile. */
-function AlbumMenu({ title, artist, revealPath, tidalTarget }: AlbumMenuProps) {
+function AlbumMenu({ group, artist, revealPath, tidalTarget }: AlbumMenuProps) {
   const t = useT();
+  const wish = useMemo(() => albumWish(group), [group]);
+  const wishItems = useWishMenuItem(wish);
   const openArtist = useNavStore((s) => s.openArtist);
   const items: PopupMenuItem[] = [
     ...(artist
@@ -224,6 +228,7 @@ function AlbumMenu({ title, artist, revealPath, tidalTarget }: AlbumMenuProps) {
           },
         ]
       : []),
+    ...wishItems,
     ...(revealPath
       ? [
           {
@@ -250,7 +255,7 @@ function AlbumMenu({ title, artist, revealPath, tidalTarget }: AlbumMenuProps) {
   }
   return (
     <PopupMenu
-      buttonLabel={t('albumMenu.menu', { title })}
+      buttonLabel={t('albumMenu.menu', { title: group.title })}
       tooltip={t('trackMenu.tooltip')}
       items={items}
       className="ml-auto inline-flex"
@@ -292,6 +297,7 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
   // Playlist-Modus: Titel in Playlist-Reihenfolge, Cover aus Playlist oder Mosaik; ohne Regal, Like und "Zu Playlist".
   const isRecord = record !== undefined;
   const isPlaylist = playlist !== undefined;
+  const dialogWish = useMemo(() => (playlist ? null : albumWish(group)), [playlist, group]);
   const goneIds = useMemo(() => (playlist ? goneTrackIdSet(playlist) : new Set<string>()), [playlist]);
   const playable = group.tracks.length > 0;
   const filesImport = useRecordFilesImport();
@@ -588,6 +594,17 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
             activeClassName={ICON_BUTTON_ACTIVE}
           />
         )}
+        {isPlaylist ? (
+          playable ? (
+            <Tooltip label={t('wishlist.playlistAdd')}>
+              <button type="button" onClick={() => wishTracks(group.tracks)} aria-label={t('wishlist.playlistAdd')} className={ICON_BUTTON}>
+                <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </Tooltip>
+          ) : null
+        ) : (
+          <WishButton wish={dialogWish} className={ICON_BUTTON} activeClassName={ICON_BUTTON_ACTIVE} />
+        )}
         <ShareButton
           text={
             playlist
@@ -653,6 +670,7 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
                 onMove={() => setMoving(true)}
                 onDelete={handleDeletePlaylist}
                 onExport={() => void handleExportPlaylist()}
+                onWish={() => wishTracks(group.tracks)}
                 tidalTarget={tidalPlaylistTarget(playlist)}
                 className="ml-auto inline-flex"
                 buttonClassName={`rounded-full bg-coda-base/70 p-2 text-coda-textMuted backdrop-blur transition-colors duration-coda hover:text-coda-text ${FOCUS_RING}`}
@@ -669,7 +687,7 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
               />
             ) : (
               <AlbumMenu
-                title={group.title}
+                group={group}
                 artist={group.tracks.every((track) => !artistDiffers(track, group.artist)) && group.artist ? group.artist : null}
                 revealPath={revealTrack?.localPath ?? null}
                 tidalTarget={group.isNoAlbum ? null : tidalAlbumTarget(group.tracks)}
@@ -841,7 +859,7 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
                             <th scope="col" className="w-16 px-2 py-2 text-right font-medium">
                               {t('tracks.col.duration')}
                             </th>
-                            <th scope="col" className="w-20 px-2 py-2 sm:w-24">
+                            <th scope="col" className="w-20 px-2 py-2 sm:w-36">
                               <span className="sr-only">{t('tracks.col.actions')}</span>
                             </th>
                           </tr>
@@ -962,6 +980,7 @@ function AlbumDialog({ group, record, playlist, onClose, returnFocusTo }: AlbumD
                                   <td className="px-2 py-2">
                                     <div className="flex items-center justify-end gap-0.5">
                                       <LikeButton track={track} />
+                                      <TrackWishButton track={track} />
                                       {playlist ? (
                                         <Tooltip label={t('playlists.removeTrack')} align="end">
                                           <button

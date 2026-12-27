@@ -1,4 +1,4 @@
-import { ChevronsLeft, ChevronsRight, Disc, Home, Library, ListMusic, ListOrdered, Mic2, Settings } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, Disc, Home, Library, ListMusic, ListOrdered, Mic2, Settings, ShoppingBag } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useT } from '../i18n/react';
@@ -8,7 +8,7 @@ import { useCodaStore } from '../store/useCodaStore';
 import { AppLogo } from './AppLogo';
 import { Tooltip } from './Tooltip';
 
-export type ViewId = 'discover' | 'library' | 'artists' | 'playlists' | 'records' | 'queue';
+export type ViewId = 'discover' | 'library' | 'artists' | 'playlists' | 'records' | 'wishlist' | 'queue';
 
 /** Hauptpunkte oben; die Einstellungen (Zahnrad) stehen getrennt ganz unten (siehe `Sidebar`). */
 const NAV_ITEMS: { id: Exclude<ViewId, 'profile'>; labelKey: Extract<MessageKey, `nav.${string}`>; icon: LucideIcon }[] = [
@@ -19,6 +19,7 @@ const NAV_ITEMS: { id: Exclude<ViewId, 'profile'>; labelKey: Extract<MessageKey,
   { id: 'records', labelKey: 'nav.records', icon: Disc },
   { id: 'playlists', labelKey: 'nav.playlists', icon: ListMusic },
   { id: 'artists', labelKey: 'nav.artists', icon: Mic2 },
+  { id: 'wishlist', labelKey: 'nav.wishlist', icon: ShoppingBag },
   { id: 'queue', labelKey: 'nav.queue', icon: ListOrdered },
 ];
 

@@ -90,6 +90,7 @@ describe('Navigation', () => {
       'Kollektion',
       'Playlists',
       'Künstler',
+      'Wunschliste',
       'Warteschlange',
       'Einstellungen',
     ]);

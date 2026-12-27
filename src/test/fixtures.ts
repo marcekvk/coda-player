@@ -36,6 +36,8 @@ export function resetStore(tracks: CodaTrack[] = []): void {
     artistInfo: {},
     favoritesPlaylistId: null,
     records: [],
+    wishlist: [],
+    librarySnapshots: {},
     favoriteAlbumKeys: [],
     playHistory: [],
     playbackError: null,

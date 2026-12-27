@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { Check, FileDown, FolderInput, ImagePlus, Pencil, RotateCcw, Trash2, ExternalLink } from 'lucide-react';
+import { Check, FileDown, FolderInput, ImagePlus, Pencil, RotateCcw, Trash2, ExternalLink, ShoppingBag } from 'lucide-react';
 import { checkCoverFile, deletePlaylistCover, resizeCoverImage, savePlaylistCover } from '../adapters/recordCovers';
 import { useT } from '../i18n/react';
 import { useCodaStore } from '../store/useCodaStore';
@@ -42,6 +42,7 @@ export interface PlaylistMenuProps {
   onMove: () => void;
   onDelete: () => void;
   onExport: () => void;
+  onWish: () => void;
   /** Gesetzt bei aus Tidal gespiegelten Playlists: "In Tidal öffnen". */
   tidalTarget?: TidalTarget | null;
   buttonClassName: string;
@@ -49,7 +50,7 @@ export interface PlaylistMenuProps {
 }
 
 /** Drei-Punkte-Menü der Playlist: Bearbeiten, Cover ändern, In Ordner verschieben (nur mit Ordnern) und Löschen (mit Rückfrage durch den Aufrufer). */
-export function PlaylistMenu({ name, onEdit, onMove, onDelete, onExport, tidalTarget, buttonClassName, className }: PlaylistMenuProps) {
+export function PlaylistMenu({ name, onEdit, onMove, onDelete, onExport, onWish, tidalTarget, buttonClassName, className }: PlaylistMenuProps) {
   const t = useT();
   const hasFolders = useCodaStore((s) => topLevelFolders(s.folders).length > 0);
   const items: PopupMenuItem[] = [
@@ -85,6 +86,12 @@ export function PlaylistMenu({ name, onEdit, onMove, onDelete, onExport, tidalTa
           },
         ]
       : []),
+    {
+      id: 'wish',
+      label: t('wishlist.playlistAdd'),
+      icon: <ShoppingBag className="h-4 w-4" aria-hidden="true" />,
+      onSelect: onWish,
+    },
     {
       id: 'export',
       label: t('playlistsCsv.export'),

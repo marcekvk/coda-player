@@ -1,6 +1,8 @@
+import { useMemo } from 'react';
 import type { MouseEvent } from 'react';
 import { Disc, ExternalLink, FolderSearch, Home as HomeIcon, MoreHorizontal } from 'lucide-react';
 import { useVinylRecord } from '../hooks/useVinylRecord';
+import { albumWish, useWishMenuItem } from '../hooks/useWish';
 import { useT } from '../i18n/react';
 import { canRevealInFinder, revealInFinder } from '../localSources/revealInFinder';
 import type { TFunction } from '../i18n/react';
@@ -52,6 +54,8 @@ function AlbumMenu({ group, extraItems }: { group: AlbumGroup; extraItems: reado
   // "Zum Eintrag": die Platte zum Album (Vinyl, Single, EP) bzw. die Platte, aus der das Album allein besteht ("Nur Platte").
   const vinylRecord = useVinylRecord(group);
   const recordId = group.recordOnly ? group.recordId : vinylRecord?.id;
+  const wish = useMemo(() => albumWish(group), [group]);
+  const wishItems = useWishMenuItem(wish);
   // "Ohne Album" ist keine Karte des Regals.
   if (group.isNoAlbum && extraItems.length === 0 && !revealTrack && !recordId) {
     return null;
@@ -67,6 +71,7 @@ function AlbumMenu({ group, extraItems }: { group: AlbumGroup; extraItems: reado
             onSelect: () => (onShelf ? removeFromShelf(group.key) : addToShelf(group.key)),
           },
         ]),
+    ...wishItems,
     ...(revealTrack
       ? [
           {

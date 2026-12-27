@@ -155,6 +155,20 @@ export interface CollectionRecord {
   addedAt: string; // ISO-8601
 }
 
+/** Ein Album oder ein einzelner Titel (`title`), das bzw. den der Nutzer kaufen möchte (Haupt-Store, Feld `wishlist`, neueste zuerst). Unabhängig von den Titeln der Kollektion. */
+export interface WishlistEntry {
+  id: string; // 'wish_…'
+  artist: string;
+  /** Bei einem einzelnen Titel darf das Album leer sein. */
+  album: string;
+  /** Gesetzt = einzelner Titel, sonst das ganze Album. */
+  title?: string;
+  year?: number;
+  /** Nur http(s)-Adressen. */
+  coverUrl?: string;
+  addedAt: string; // ISO-8601
+}
+
 /** Ein Eintrag im Wiedergabeverlauf (Haupt-Store, Feld `playHistory`, neueste zuerst). */
 export interface PlayHistoryEntry {
   trackId: string;

@@ -22,6 +22,7 @@ import type { SearchScope } from './components/GlobalSearch';
 import { LibraryView } from './components/LibraryView';
 import { MiniPlayer } from './components/MiniPlayer';
 import { NoticeHost } from './components/NoticeHost';
+import { SyncReviewDialog } from './components/SyncReviewDialog';
 import { PlayerBar } from './components/PlayerBar';
 import { PlaylistsView } from './components/PlaylistsView';
 import { SettingsOverlay } from './components/SettingsOverlay';
@@ -29,6 +30,7 @@ import type { SettingsPane } from './components/SettingsOverlay';
 import { QueueView } from './components/QueueView';
 import { RecordDialog } from './components/RecordDialog';
 import { RecordsView } from './components/RecordsView';
+import { WishlistView } from './components/WishlistView';
 import { Sidebar, useRecordsNavVisible } from './components/Sidebar';
 import { useProfileStore } from './profile/useProfileStore';
 import { ThemeToggle } from './components/ThemeToggle';
@@ -505,11 +507,13 @@ export default function App() {
             />
           ) : null}
           {activeView === 'records' ? <RecordsView highlightId={highlightRecordId} /> : null}
+          {activeView === 'wishlist' ? <WishlistView /> : null}
           {activeView === 'queue' ? <QueueView onOpenPlaylist={handleOpenPlaylist} /> : null}
         </main>
 
         <PlayerBar onOpenQueue={() => handleNavigate('queue')} />
         <NoticeHost />
+        <SyncReviewDialog />
         <AddToCodaModal open={isAddOpen} onClose={() => setIsAddOpen(false)} />
         {settingsPane ? (
           <SettingsOverlay pane={settingsPane} onPaneChange={setSettingsPane} onClose={() => setSettingsPane(null)} />

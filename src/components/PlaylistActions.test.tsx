@@ -88,6 +88,7 @@ describe('Playlist-Detail wie ein Album bedienen', () => {
       'Abspielen',
       'Zufällig',
       'Zur Warteschlange',
+      'Fehlende Titel auf die Wunschliste',
       'Playlist D&B teilen',
     ]);
   });
@@ -99,6 +100,7 @@ describe('Playlist-Detail wie ein Album bedienen', () => {
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent?.trim())).toEqual([
       'Playlist bearbeiten',
       'Cover ändern',
+      'Fehlende Titel auf die Wunschliste',
       'Als CSV exportieren',
       'Löschen',
     ]);

@@ -275,7 +275,7 @@ export function TrackTable({
                 <th scope="col" className="hidden w-36 px-2 py-2 font-medium @[900px]:table-cell @[1100px]:w-48">
                   {t('tracks.col.sources')}
                 </th>
-                <th scope="col" className={`px-1 py-2 ${wideActions ? 'w-40 sm:w-48' : 'w-32 sm:w-40'}`}>
+                <th scope="col" className={`px-1 py-2 ${wideActions ? 'w-40 sm:w-56' : 'w-32 sm:w-48'}`}>
                   <span className="sr-only">{t('tracks.col.actions')}</span>
                 </th>
               </tr>

@@ -17,7 +17,8 @@ You own an album as files, saved it on Spotify and have the LP on the shelf. Cod
 - **Keep your files where they are.** Link folders on your Mac, or copy and move files into a music folder of your choice.
 - **Bring your Spotify playlists.** Import liked songs and mirror playlists. Coda only reads from Spotify and never writes back.
 - **Bring your Tidal library.** Import saved tracks and albums and mirror your playlists. Playback opens in Tidal. Experimental, [read this first](#tidal).
-- **Keep what disappears.** When a track or playlist is gone from Spotify or Tidal, Coda keeps it and marks it.
+- **Keep what disappears.** When a track or playlist is gone from Spotify or Tidal, Coda keeps it and marks it. Before syncing, it shows what is missing and offers a backup.
+- **Plan what to buy.** Put tracks, albums or the missing tracks of a whole playlist on a wishlist, search for them on Bandcamp, Qobuz or Discogs, and see when you own them as files or records.
 - **Take your playlists with you.** Export one or all playlists as CSV, readable without Coda.
 - **Catalogue your records.** LPs, singles, cassettes and CDs, with label, format, genre and cover. Import and export as CSV.
 - **Mix sources in one playlist.** Local tracks and Spotify tracks sit side by side, sorted into folders if you like.

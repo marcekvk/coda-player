@@ -8,6 +8,7 @@ const labels: ViewTitleLabels = {
   artists: 'Künstler',
   playlists: 'Playlists',
   records: 'Plattensammlung',
+  wishlist: 'Wunschliste',
   queue: 'Warteschlange',
 };
 

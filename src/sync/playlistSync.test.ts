@@ -201,13 +201,13 @@ describe('syncPlaylists', () => {
     expect(state().playlists[0].name).toBe('Playlist p1');
   });
 
-  it('bricht bei ungültiger Sitzung ab und behält bereits Synchronisiertes', async () => {
+  it('bricht bei ungültiger Sitzung ab, ohne etwas zu ändern', async () => {
     const provider = fakeProvider([meta('p1'), meta('p2')], {
       p1: ids('a'),
       p2: new ProviderAuthError('Sitzung abgelaufen'),
     });
     await expect(syncPlaylists(provider)).rejects.toBeInstanceOf(ProviderAuthError);
-    expect(state().playlists).toHaveLength(1);
+    expect(state().playlists).toHaveLength(0);
   });
 
   it('reicht Fehler beim Laden der Playlist-Liste durch', async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent } from 'react';
+import { wishTracks } from '../hooks/useWish';
 import { useT } from '../i18n/react';
 import { useCodaStore } from '../store/useCodaStore';
 import { AddToPlaylistMenu } from './AddToPlaylistMenu';
@@ -89,6 +90,16 @@ export function BulkActionBar({
             )
           }
         />
+        <button
+          type="button"
+          onClick={() => {
+            const ids = new Set(selectedIds);
+            wishTracks(useCodaStore.getState().tracks.filter((track) => ids.has(track.id)));
+          }}
+          className={BUTTON_CLASS}
+        >
+          {t('wishlist.menu.add')}
+        </button>
         {playlistId ? (
           <button
             type="button"

@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Disc3, ExternalLink, FolderSearch, ListEnd, ListPlus, Pencil, Share, User } from 'lucide-react';
+import { useWishMenuItem } from '../hooks/useWish';
 import { useT } from '../i18n/react';
 import { canRevealInFinder, revealInFinder } from '../localSources/revealInFinder';
 import { useCodaStore } from '../store/useCodaStore';
@@ -7,6 +8,7 @@ import type { CodaTrack } from '../types/music';
 import { openInTidalWithNotice, tidalTrackTarget } from '../tidal/openInTidal';
 import { playsInCoda } from '../tidal/playable';
 import { shareTrackText } from '../utils/shareText';
+import { trackWish } from '../utils/wishlist';
 import { trackNavigationTargets } from '../utils/trackTargets';
 import { useAppNavigation } from './AppNavigation';
 import { EditMetadataDialog } from './EditMetadataDialog';
@@ -59,6 +61,7 @@ export function TrackMenu({
   const [editing, setEditing] = useState(false);
   const [addingToPlaylist, setAddingToPlaylist] = useState(false);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const wishItems = useWishMenuItem(useMemo(() => trackWish(track), [track]));
   const items: PopupMenuItem[] = [];
   if (nav) {
     const targets = trackNavigationTargets(track, { hideAlbum });
@@ -132,6 +135,7 @@ export function TrackMenu({
     icon: <ListPlus className="h-4 w-4" aria-hidden="true" />,
     onSelect: () => setAddingToPlaylist(true),
   });
+  items.push(...wishItems);
   items.push({
     id: 'share',
     label: t('share.label'),

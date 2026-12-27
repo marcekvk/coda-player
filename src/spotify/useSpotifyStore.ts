@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { t } from '../i18n';
-import { fetchSavedTracks, importTracks } from './api';
+import { fetchSavedTracks, importTracks, mapSavedTrack } from './api';
 import type { ImportSummary } from './api';
 import { clearAuth, handleRedirectCallback, isLoggedIn, onAuthChange, startLogin } from './auth';
 import { loadSpotifyApp, saveSpotifyApp } from './clientId';
@@ -10,7 +10,9 @@ import { useCodaStore } from '../store/useCodaStore';
 import { clearSpotifyArtistCache } from '../enrich/artistCache';
 import { forgetSpotifyArtistImages } from '../enrich/useArtistImages';
 import { createSpotifyProvider } from '../providers/spotifyProvider';
-import { formatSyncSummary, syncPlaylists } from '../sync/playlistSync';
+import { importWithReview } from '../sync/libraryImport';
+import { formatSyncSummary, reviewWithUser, syncPlaylists } from '../sync/playlistSync';
+import { SyncCancelledError } from '../sync/useSyncReviewStore';
 import type { PlaylistSyncProgress, PlaylistSyncSummary } from '../sync/playlistSync';
 
 export interface SpotifyUiState {
@@ -135,7 +137,8 @@ export const useSpotifyStore = create<SpotifyUiState & SpotifyUiActions>()((set,
       const items = await fetchSavedTracks({
         onProgress: (loaded, total) => set({ progress: { loaded, total } }),
       });
-      const summary = importTracks(items);
+      const inputs = items.flatMap((item) => mapSavedTrack(item) ?? []);
+      const summary = await importWithReview('spotify', inputs, () => importTracks(items));
       set({
         lastImport: summary,
         message: {
@@ -151,6 +154,10 @@ export const useSpotifyStore = create<SpotifyUiState & SpotifyUiActions>()((set,
         },
       });
     } catch (error) {
+      if (error instanceof SyncCancelledError) {
+        set({ message: { kind: 'info', text: t('sync.cancelled') } });
+        return;
+      }
       set({ message: { kind: 'error', text: error instanceof Error ? error.message : t('spotify.msg.importFailed') } });
     } finally {
       set({ importing: false, progress: null });
@@ -165,6 +172,7 @@ export const useSpotifyStore = create<SpotifyUiState & SpotifyUiActions>()((set,
     try {
       const summary = await syncPlaylists(createSpotifyProvider(), {
         onProgress: (playlistProgress) => set({ playlistProgress }),
+        review: reviewWithUser('spotify'),
       });
       set({
         lastPlaylistSync: summary,
@@ -174,6 +182,10 @@ export const useSpotifyStore = create<SpotifyUiState & SpotifyUiActions>()((set,
         },
       });
     } catch (error) {
+      if (error instanceof SyncCancelledError) {
+        set({ message: { kind: 'info', text: t('sync.cancelled') } });
+        return;
+      }
       set({
         message: {
           kind: 'error',

@@ -348,7 +348,7 @@ describe('Kollektion: Platten als Alben (auch ohne Dateien)', () => {
     render(<App />);
     fireEvent.click(within(card('Ohne MP3')).getByRole('button', { name: 'Weitere Aktionen für Album Ohne MP3' }));
     const items = within(screen.getByRole('menu')).getAllByRole('menuitem').map((item) => item.textContent?.trim());
-    expect(items).toEqual(['Ins Regal legen', 'Zum Eintrag']);
+    expect(items).toEqual(['Ins Regal legen', 'Auf die Wunschliste', 'Zum Eintrag']);
   });
 });
 

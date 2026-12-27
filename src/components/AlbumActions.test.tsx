@@ -67,6 +67,7 @@ describe('Album-Aktionszeile', () => {
       'Zu Playlist hinzufügen',
       'Ins Regal legen',
       'Album Nachtfahrt zu Lieblingsalben hinzufügen',
+      'Nachtfahrt auf die Wunschliste setzen',
       'Album Nachtfahrt teilen',
     ]);
     for (const button of icons) {
@@ -74,7 +75,7 @@ describe('Album-Aktionszeile', () => {
       expect(button.querySelector('svg')).not.toBeNull();
     }
     const tips = [...rows[1].querySelectorAll('[role="tooltip"]')].map((tip) => tip.textContent);
-    expect(tips).toEqual(['Zur Warteschlange', 'Zu Playlist hinzufügen', 'Ins Regal legen', 'Zu Lieblingsalben hinzufügen', 'Teilen']);
+    expect(tips).toEqual(['Zur Warteschlange', 'Zu Playlist hinzufügen', 'Ins Regal legen', 'Zu Lieblingsalben hinzufügen', 'Auf die Wunschliste', 'Teilen']);
   });
 
   it('die Aktionszeile ist auf der Rückseite ebenfalls sichtbar (gleiches Layout)', () => {
@@ -89,6 +90,7 @@ describe('Album-Aktionszeile', () => {
       'Zu Playlist hinzufügen',
       'Ins Regal legen',
       'Album Nachtfahrt zu Lieblingsalben hinzufügen',
+      'Nachtfahrt auf die Wunschliste setzen',
       'Album Nachtfahrt teilen',
     ]);
     // Die Vorderseite ist dann gesperrt, die Rückseite nicht.

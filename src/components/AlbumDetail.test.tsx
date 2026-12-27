@@ -336,7 +336,7 @@ describe('AlbumDetail: Rückseite', () => {
     expect(state().isPlaying).toBe(false);
   });
 
-  it('Rückseite: je Zeile nur Like und das Menü; Warteschlange und Metadaten bearbeiten stehen im Menü', () => {
+  it('Rückseite: je Zeile nur Like, Wunschliste und das Menü; Warteschlange und Metadaten bearbeiten stehen im Menü', () => {
     render(<Harness />);
     open();
     fireEvent.click(flipButton());
@@ -354,6 +354,7 @@ describe('AlbumDetail: Rückseite', () => {
       'Zur Warteschlange',
       'Metadaten bearbeiten',
       'Zu Playlist hinzufügen',
+      'Auf die Wunschliste',
       'Teilen',
     ]);
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Zur Warteschlange' }));

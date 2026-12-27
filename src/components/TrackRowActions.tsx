@@ -8,6 +8,7 @@ import type { CodaTrack } from '../types/music';
 import { AddToPlaylistMenu } from './AddToPlaylistMenu';
 import { EditMetadataDialog } from './EditMetadataDialog';
 import { LikeButton } from './LikeButton';
+import { TrackWishButton } from './WishButton';
 import { Tooltip } from './Tooltip';
 import { TrackMenu } from './TrackMenu';
 
@@ -117,6 +118,7 @@ export function TrackRowActions({ track }: { track: CodaTrack }) {
       <QueueButton track={track} className={NARROW_HIDDEN} />
       <EditMetadataButton track={track} />
       <AddToPlaylistMenu track={track} />
+      <TrackWishButton track={track} />
       <TrackMenu track={track} queueFallback />
     </>
   );

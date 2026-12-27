@@ -14,6 +14,7 @@ import type {
   PlayHistoryEntry,
   PlaylistOrigin,
   SourceFilter,
+  WishlistEntry,
 } from '../types/music';
 import { applyArtistOverridePatch, migrateArtistEditBios, sanitizeArtistInfoMap } from '../utils/artistInfo';
 import type { ArtistInfoMap, ArtistOverridePatch } from '../utils/artistInfo';
@@ -21,6 +22,8 @@ import { moveHomeAlbumId, mergeLegacyHomeSelection, sanitizeHomeAlbumIds } from 
 import { findFavoritesPlaylist, sanitizeFavoriteAlbumKeys, toggleFavoriteAlbumKey } from '../utils/likes';
 import { recordPlay, removeFromPlayHistory, replaceInPlayHistory, sanitizePlayHistory } from '../utils/playHistory';
 import { normalizeRecordInput, sanitizeRecords } from '../utils/records';
+import { normalizeWish, sanitizeWishlist, wishIndex, wishKey } from '../utils/wishlist';
+import type { WishlistInput } from '../utils/wishlist';
 import type { NormalizedRecord, RecordInput, RecordInputError } from '../utils/records';
 import { applySyncedCover, sanitizePlaylistCover, sanitizePlaylistCovers, withoutCustomCover } from '../utils/playlistCover';
 import { matchesSourceFilter } from '../utils/sourceFilters';
@@ -161,6 +164,13 @@ export interface CodaStoreState {
    * daher ohne Versionssprung; die Sicherung enthält es. Die Sammlung ist unabhängig von den Titeln der Kollektion.
    */
   records: CollectionRecord[];
+  /** Wunschliste: Alben, die der Nutzer kaufen möchte, neueste zuerst. Optionales Feld im persistierten Stand (Standard `[]`). */
+  wishlist: WishlistEntry[];
+  /**
+   * IDs der Titel, die beim letzten Import in der Mediathek des Dienstes standen. Grundlage für den Hinweis, was dort
+   * inzwischen fehlt. Optionales Feld im persistierten Stand (Standard `{}`).
+   */
+  librarySnapshots: LibrarySnapshots;
   /**
    * Lieblingsalben: Album-Schlüssel (siehe `albumKey`) in der Reihenfolge, in der sie gemerkt wurden. Eine eigene
    * Liste, keine Playlist. Optionales Feld im persistierten Stand (Standard `[]`), daher ohne Versionssprung.
@@ -201,6 +211,13 @@ export interface CodaStoreActions {
    * und die Playlist "Lieblingslieder" bleiben unberührt. Gibt zurück, ob das Album danach gefällt.
    */
   toggleFavoriteAlbum: (albumKey: string) => boolean;
+  /** Setzt ein Album oder einen Titel auf die Wunschliste. `exists`: steht schon dort, `invalid`: Angaben fehlen. */
+  addWish: (input: WishlistInput) => 'added' | 'exists' | 'invalid';
+  /** Setzt mehrere auf einmal darauf, in dieser Reihenfolge und ohne Dubletten; gibt die Zahl der neuen zurück. */
+  addWishes: (inputs: readonly WishlistInput[]) => number;
+  removeWish: (id: string) => void;
+  removeWishes: (ids: readonly string[]) => void;
+  setLibrarySnapshot: (source: CodaSource, trackIds: readonly string[]) => void;
   /** Hängt Titel hinten an die Warteschlange an: ohne Dubletten (auch gegenüber der Warteschlange) und nur bekannte Titel; gibt die Zahl der angehängten Titel zurück. */
   appendToQueue: (trackIds: readonly string[]) => number;
   clearQueue: () => void;
@@ -333,7 +350,7 @@ export type PersistedCodaState = Pick<
   | 'artistEdits'
 > &
   // Optional: Sicherungen und Stände aus der Zeit vor der Künstlerinfo-Quelle haben das Feld nicht (Standard {}).
-  Partial<Pick<CodaStoreState, 'artistInfo' | 'favoritesPlaylistId' | 'records' | 'favoriteAlbumKeys' | 'playHistory'>>;
+  Partial<Pick<CodaStoreState, 'artistInfo' | 'favoritesPlaylistId' | 'records' | 'wishlist' | 'librarySnapshots' | 'favoriteAlbumKeys' | 'playHistory'>>;
 
 export const STORE_KEY = 'coda-music-store';
 export const DEFAULT_VOLUME = 0.8;
@@ -381,6 +398,8 @@ const initialState: CodaStoreState = {
   artistEdits: {},
   favoritesPlaylistId: null,
   records: [],
+  wishlist: [],
+  librarySnapshots: {},
   favoriteAlbumKeys: [],
   playHistory: [],
 };
@@ -544,6 +563,18 @@ const clamp = (value: number, min: number, max: number): number =>
 const clampProgress = (sec: number, track: CodaTrack | null): number =>
   clamp(sec, 0, track?.durationSec ?? 0);
 
+export type LibrarySnapshots = Partial<Record<CodaSource, string[]>>;
+
+function sanitizeLibrarySnapshots(value: unknown): LibrarySnapshots {
+  return typeof value !== 'object' || value === null
+    ? {}
+    : Object.fromEntries(
+        Object.entries(value).flatMap(([source, ids]) =>
+          Array.isArray(ids) ? [[source, ids.filter((id) => typeof id === 'string')]] : [],
+        ),
+      );
+}
+
 function sanitizePlaylistOrigin(playlist: CodaPlaylist): CodaPlaylist {
   const origin = playlist.origin as Partial<PlaylistOrigin> | undefined;
   if (origin === undefined) {
@@ -626,6 +657,8 @@ export function reconcilePersisted(
   artistInfo: ArtistInfoMap;
   favoritesPlaylistId: string | null;
   records: CollectionRecord[];
+  wishlist: WishlistEntry[];
+  librarySnapshots: LibrarySnapshots;
   favoriteAlbumKeys: string[];
   playHistory: PlayHistoryEntry[];
   playlists?: CodaPlaylist[];
@@ -640,6 +673,8 @@ export function reconcilePersisted(
     // Nur eine nicht leere Zeichenkette ist eine ID; ob es die Playlist noch gibt, prüft der Like beim Benutzen.
     favoritesPlaylistId: typeof favoritesId === 'string' && favoritesId !== '' ? favoritesId : null,
     records: sanitizeRecords(persisted.records),
+    wishlist: sanitizeWishlist(persisted.wishlist),
+    librarySnapshots: sanitizeLibrarySnapshots(persisted.librarySnapshots),
     favoriteAlbumKeys: sanitizeFavoriteAlbumKeys(persisted.favoriteAlbumKeys),
     playHistory: sanitizePlayHistory(persisted.playHistory),
     // Cover-Felder der Playlists (optional, ohne Versionssprung) werden bereinigt; fehlende Playlists bleiben fehlend.
@@ -668,6 +703,8 @@ export function toPersistedState(state: CodaStoreState): PersistedCodaState {
     artistEdits: state.artistEdits,
     favoritesPlaylistId: state.favoritesPlaylistId,
     records: state.records,
+    wishlist: state.wishlist,
+    librarySnapshots: state.librarySnapshots,
     favoriteAlbumKeys: state.favoriteAlbumKeys,
     playHistory: state.playHistory,
   };
@@ -958,6 +995,41 @@ export const useCodaStore = create<CodaStore>()(
         return liked;
       },
 
+      addWish: (input) => {
+        const wish = normalizeWish(input);
+        if (!wish) {
+          return 'invalid';
+        }
+        return get().addWishes([wish]) > 0 ? 'added' : 'exists';
+      },
+
+      addWishes: (inputs) => {
+        const known = new Set(wishIndex(get().wishlist).keys());
+        const addedAt = new Date().toISOString();
+        const entries: WishlistEntry[] = [];
+        for (const input of inputs) {
+          const wish = normalizeWish(input);
+          if (wish && !known.has(wishKey(wish))) {
+            known.add(wishKey(wish));
+            entries.push({ ...wish, id: createId('wish'), addedAt });
+          }
+        }
+        if (entries.length > 0) {
+          set((state) => ({ wishlist: [...entries, ...state.wishlist] }));
+        }
+        return entries.length;
+      },
+
+      setLibrarySnapshot: (source, trackIds) =>
+        set((state) => ({ librarySnapshots: { ...state.librarySnapshots, [source]: [...trackIds] } })),
+
+      removeWish: (id) => get().removeWishes([id]),
+
+      removeWishes: (ids) => {
+        const gone = new Set(ids);
+        set((state) => ({ wishlist: state.wishlist.filter((entry) => !gone.has(entry.id)) }));
+      },
+
       appendToQueue: (trackIds) => {
         const state = get();
         const known = new Set(state.tracks.filter(playsInCoda).map((track) => track.id));
@@ -1201,6 +1273,7 @@ export const useCodaStore = create<CodaStore>()(
         set({
           tracks: plan.tracks,
           playlists: plan.playlists,
+          librarySnapshots: { ...state.librarySnapshots, [source]: undefined },
           queue: state.queue.filter((id) => !gone.has(id)),
           contextIds: state.contextIds.filter((id) => !gone.has(id)),
           history: state.history.filter((id) => !gone.has(id)),

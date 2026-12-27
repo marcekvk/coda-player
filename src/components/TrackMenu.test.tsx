@@ -25,7 +25,7 @@ const openMenu = (title: string) => {
 };
 // Sprungziele: "Zur Warteschlange" (unter `sm`, bzw. auf der Album-Rückseite), "Metadaten bearbeiten" (Album-Rückseite)
 // und "Teilen" (überall) gehören nicht dazu.
-const NOT_TARGETS = ['Zur Warteschlange', 'Metadaten bearbeiten', 'Zu Playlist hinzufügen', 'Teilen'];
+const NOT_TARGETS = ['Zur Warteschlange', 'Metadaten bearbeiten', 'Zu Playlist hinzufügen', 'Auf die Wunschliste', 'Teilen'];
 const itemNames = (menu: HTMLElement) =>
   within(menu)
     .getAllByRole('menuitem')
@@ -126,8 +126,8 @@ describe('Titelmenü: Tastatur und Fokus', () => {
     button.focus();
     fireEvent.keyDown(button, { key: 'ArrowDown' });
     const menu = screen.getByRole('menu');
-    // Album, Künstler, (nur unter `sm` sichtbar) Warteschlange, Zu Playlist hinzufügen und Teilen
-    const [album, artist, queue, playlist, share] = within(menu).getAllByRole('menuitem');
+    // Album, Künstler, (nur unter `sm` sichtbar) Warteschlange, Zu Playlist hinzufügen, Wunschliste und Teilen
+    const [album, artist, queue, playlist, wish, share] = within(menu).getAllByRole('menuitem');
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement).toBe(album);
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
@@ -136,6 +136,8 @@ describe('Titelmenü: Tastatur und Fokus', () => {
     expect(document.activeElement).toBe(queue);
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(playlist);
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(wish);
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(share);
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
@@ -213,6 +215,7 @@ describe('Titelmenü in allen Titellisten', () => {
       'Zur Warteschlange',
       'Metadaten bearbeiten',
       'Zu Playlist hinzufügen',
+      'Auf die Wunschliste',
       'Teilen',
     ]);
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Zum Album' }));

@@ -61,14 +61,14 @@ const closeSettings = () => fireEvent.keyDown(window, { key: 'Escape' });
 describe('Sichtbarkeit der Navigation "Plattensammlung"', () => {
   it('Standard (aus, keine Einträge): unsichtbar', () => {
     render(<App />);
-    expect(navNames()).toEqual(['Home', 'Kollektion', 'Playlists', 'Künstler', 'Warteschlange', 'Einstellungen']);
+    expect(navNames()).toEqual(['Home', 'Kollektion', 'Playlists', 'Künstler', 'Wunschliste', 'Warteschlange', 'Einstellungen']);
     expect(screen.queryByRole('button', { name: 'Plattensammlung' })).toBeNull();
   });
 
   it('eingeschaltet: sichtbar, direkt nach der Kollektion und vor den Playlists', () => {
     useProfileStore.getState().setRecordsEnabled(true);
     render(<App />);
-    expect(navNames()).toEqual(['Home', 'Kollektion', 'Plattensammlung', 'Playlists', 'Künstler', 'Warteschlange', 'Einstellungen']);
+    expect(navNames()).toEqual(['Home', 'Kollektion', 'Plattensammlung', 'Playlists', 'Künstler', 'Wunschliste', 'Warteschlange', 'Einstellungen']);
   });
 
   it('ausgeschaltet, aber mit Einträgen: sichtbar', () => {

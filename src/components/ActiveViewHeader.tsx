@@ -51,6 +51,7 @@ export function ActiveViewHeader({
       artists: t('nav.artists'),
       playlists: t('nav.playlists'),
       records: t('nav.records'),
+      wishlist: t('nav.wishlist'),
       queue: t('nav.queue'),
     },
   });
